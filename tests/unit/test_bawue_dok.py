@@ -784,7 +784,7 @@ class TestEnrichDokument:
 
         # download_pdf receives the full URL (fragment stripping happens inside)
         mock_download.assert_called_once_with(session, page_url)
-        mock_parse.assert_called_once_with(Path("/tmp/fake.pdf"), 33)
+        mock_parse.assert_called_once_with(Path("/tmp/fake.pdf"), 33, url=page_url)
         # dok.link preserves the original URL with fragment
         assert result.dokument.link == page_url
 
@@ -1718,7 +1718,7 @@ class TestPageHintExtraction:
         """The real PlPr 18/10 S. 286-296: a window of _WINDOW_PAGES from the anchor, the whole PDF past its end."""
         monkeypatch.setattr("bawue.pdf_text._WINDOW_PAGES", 3)
 
-        doc = await parse_pdf(PDF_FIXTURES / "18_0010_S286-296.pdf", hint)
+        doc = await parse_pdf(PDF_FIXTURES / "18_0010_S286-296.pdf", hint, url="18_0010.pdf")
 
         assert [page.number for page in doc.pages] == pages
         assert doc.sha256 == hashlib.sha256((PDF_FIXTURES / "18_0010_S286-296.pdf").read_bytes()).hexdigest()
@@ -1728,7 +1728,7 @@ class TestPageHintExtraction:
         """A window of only a page number or "TODO" is not persisted as the volltext."""
         window, whole = _doc([_page(2, "6")]), _doc([_page(1, SAMPLE_FULL_TEXT), _page(2, "6")])
         with patch("bawue.pdf_text.parse", side_effect=[window, whole]) as parse:
-            assert await parse_pdf(Path("x.pdf"), 2) is whole
+            assert await parse_pdf(Path("x.pdf"), 2, url="x.pdf") is whole
 
         assert parse.call_args_list[1].args[1].first_page is None
 
@@ -1736,7 +1736,7 @@ class TestPageHintExtraction:
     async def test_issue217_parser_warnings_are_logged(self, caplog):
         """The parser records problems instead of logging them; an anchor past the end is one."""
         with caplog.at_level(logging.WARNING, logger="bawue.pdf_text"):
-            await parse_pdf(PDF_FIXTURES / "18_0010_S286-296.pdf", 12)
+            await parse_pdf(PDF_FIXTURES / "18_0010_S286-296.pdf", 12, url="18_0010.pdf")
 
         assert "page_range_empty" in caplog.text
 
@@ -1746,10 +1746,10 @@ class TestPageHintExtraction:
         failed = Issue(severity=Severity.ERROR, step="ocr", code="ocr_failed", message="OCR failed", page=1)
         doc = _doc([_page(1, "")], issues=(failed,))
         with patch("bawue.pdf_text.parse", return_value=doc), caplog.at_level(logging.WARNING, logger="bawue.pdf_text"):
-            assert await parse_pdf(Path("x.pdf")) is doc
+            assert await parse_pdf(Path("x.pdf"), url="https://example.org/x.pdf") is doc
 
         assert [(r.levelname, r.getMessage()) for r in caplog.records] == [
-            ("ERROR", "pazufa-parser ocr_failed (page 1): OCR failed")
+            ("ERROR", "pazufa-parser ocr_failed (https://example.org/x.pdf, page 1): OCR failed")
         ]
 
     @pytest.mark.asyncio
@@ -1765,7 +1765,7 @@ class TestPageHintExtraction:
             return _doc([_page(1, SAMPLE_FULL_TEXT)])
 
         with patch("bawue.pdf_text.parse", side_effect=slow_parse):
-            await asyncio.gather(*(parse_pdf(Path("x.pdf")) for _ in range(5)))
+            await asyncio.gather(*(parse_pdf(Path("x.pdf"), url="x.pdf") for _ in range(5)))
 
         assert max(peak) == 2
 
@@ -2252,7 +2252,7 @@ class TestIssue74AgendaPages:
 def plpr_18_10() -> PdfDocument:
     import asyncio
 
-    return asyncio.run(parse_pdf(PDF_FIXTURES / "18_0010_S286-296.pdf", 2))
+    return asyncio.run(parse_pdf(PDF_FIXTURES / "18_0010_S286-296.pdf", 2, url="18_0010.pdf"))
 
 
 class TestIssue74RealProtocol:

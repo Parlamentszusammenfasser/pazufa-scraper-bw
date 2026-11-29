@@ -112,7 +112,7 @@ async def process_one_pdf(session: aiohttp.ClientSession, url: str) -> dict:
         pdf_path = await download_pdf(session, url)
         try:
             size = pdf_path.stat().st_size
-            doc = await parse_pdf(pdf_path)
+            doc = await parse_pdf(pdf_path, url=url)
         finally:
             pdf_path.unlink(missing_ok=True)
     except Exception as exc:

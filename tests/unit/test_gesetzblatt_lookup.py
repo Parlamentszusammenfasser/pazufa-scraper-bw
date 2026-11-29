@@ -105,10 +105,9 @@ class TestInkrafttretenIssue98:
         client = _pdf_client()
         with _extracted(_LNRSCHG) as parse:
             assert await GesetzblattDateLookup(client).inkrafttreten(2026, 14) == datetime(2026, 6, 1, tzinfo=UTC)
-        client.fetch_pdf.assert_called_once_with(
-            "https://www.baden-wuerttemberg.de/index.php?eID=dumpFile&f=1&fn=GBl2026011.pdf"
-        )
-        parse.assert_awaited_once_with(b"%PDF")
+        url = "https://www.baden-wuerttemberg.de/index.php?eID=dumpFile&f=1&fn=GBl2026011.pdf"
+        client.fetch_pdf.assert_called_once_with(url)
+        parse.assert_awaited_once_with(b"%PDF", url=url)
 
     @pytest.mark.asyncio
     async def test_staggered_clause_yields_the_latest_date(self):

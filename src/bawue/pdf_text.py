@@ -199,7 +199,7 @@ _PARSE_OPTIONS = ParseOptions(ocr_engine=Ocr(max_parallel=_OCR_LIMIT), max_ocr_p
 _PARSE_SLOT: dict = {}
 
 
-async def _parse(pdf: Source, options: ParseOptions) -> PdfDocument:
+async def _parse(pdf: Source, url: str, options: ParseOptions) -> PdfDocument:
     # A parse holds a default-executor thread while it waits for OCR; unlimited, they starve DNS and downloads.
     async with loop_semaphore(_PARSE_SLOT, _OCR_LIMIT):
         doc = await asyncio.to_thread(parse, pdf, options)
@@ -207,19 +207,21 @@ async def _parse(pdf: Source, options: ParseOptions) -> PdfDocument:
         if issue.severity >= Severity.WARNING:
             # A failed OCR is final: no retry, the page stays without text (issue #218).
             level = logging.ERROR if issue.severity >= Severity.ERROR else logging.WARNING
-            logger.log(level, "pazufa-parser %s (page %s): %s", issue.code, issue.page, issue.message)
+            logger.log(level, "pazufa-parser %s (%s, page %s): %s", issue.code, url, issue.page, issue.message)
     return doc
 
 
-async def parse_pdf(pdf: Source, page_hint: int | None = None) -> PdfDocument:
+async def parse_pdf(pdf: Source, page_hint: int | None = None, *, url: str) -> PdfDocument:
     """The parsed PDF (a path or its bytes); with a ``#page=N`` hint only its window of _WINDOW_PAGES pages.
+
+    *url* names the PDF in the log: a parser error is the only record of a page lost to OCR.
 
     A window with fewer than MIN_TEXT_LENGTH chars (a blank anchor page, or one past the
     end) falls back to the whole document (DD-038, issue #50).
     """
     if page_hint:  # #page=0 is no page: ParseOptions(first_page=0) raises
         window = await _parse(
-            pdf, replace(_PARSE_OPTIONS, first_page=page_hint, last_page=page_hint + _WINDOW_PAGES - 1)
+            pdf, url, replace(_PARSE_OPTIONS, first_page=page_hint, last_page=page_hint + _WINDOW_PAGES - 1)
         )
         if len(window.text().strip()) >= MIN_TEXT_LENGTH:
             return window
@@ -228,14 +230,14 @@ async def parse_pdf(pdf: Source, page_hint: int | None = None) -> PdfDocument:
             page_hint,
             MIN_TEXT_LENGTH,
         )
-    return await _parse(pdf, _PARSE_OPTIONS)
+    return await _parse(pdf, url, _PARSE_OPTIONS)
 
 
 async def read_pdf(session, url: str) -> str:
     """A PDF's normalized volltext, for Entwurf matching (DD-079)."""
     pdf_path = await download_pdf(session, url)
     try:
-        return normalize_volltext((await parse_pdf(pdf_path)).text())
+        return normalize_volltext((await parse_pdf(pdf_path, url=url)).text())
     finally:
         pdf_path.unlink(missing_ok=True)
 

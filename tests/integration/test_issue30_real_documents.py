@@ -51,7 +51,7 @@ async def _extract(session: aiohttp.ClientSession, url: str) -> str:
     """Download a PDF and return its extracted (un-normalized) text."""
     path = await download_pdf(session, url)
     try:
-        return (await parse_pdf(path)).text()
+        return (await parse_pdf(path, url=url)).text()
     finally:
         path.unlink(missing_ok=True)
 

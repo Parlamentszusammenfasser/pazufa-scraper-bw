@@ -79,7 +79,7 @@ class GesetzblattDateLookup:
             return None
         try:
             content = await asyncio.to_thread(self._client.fetch_pdf, detail.pdf_url)
-            text = (await parse_pdf(content)).text()
+            text = (await parse_pdf(content, url=detail.pdf_url)).text()
         except Exception as exc:
             logger.warning("Gesetzblatt %d Nr. %d: PDF unreadable (%s)", jahr, nummer, exc)
             self._unavailable.add((jahr, nummer))

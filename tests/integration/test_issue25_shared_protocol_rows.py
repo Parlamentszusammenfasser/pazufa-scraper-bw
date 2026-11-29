@@ -131,7 +131,7 @@ async def test_pdf_windows_confirm_the_anchors():
         path = await download_pdf(session, PLP_17_137_URL)
         try:
             for vid, (_reading, page, _keyword) in CASES.items():
-                windows[vid] = normalize_volltext((await parse_pdf(path, page)).text())
+                windows[vid] = normalize_volltext((await parse_pdf(path, page, url=PLP_17_137_URL)).text())
         finally:
             path.unlink(missing_ok=True)
 

@@ -38,7 +38,7 @@ async def _volltext(page_hint: int | None) -> str:
     async with aiohttp.ClientSession() as session:
         path = await download_pdf(session, DS_17_1201_URL)
     try:
-        return normalize_volltext((await parse_pdf(path, page_hint)).text())
+        return normalize_volltext((await parse_pdf(path, page_hint, url=DS_17_1201_URL)).text())
     finally:
         path.unlink(missing_ok=True)
 
