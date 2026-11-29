@@ -20,7 +20,7 @@ from datetime import date, timedelta
 from pathlib import Path
 
 import aiohttp
-from pazufa_pdf_parser import PageSource, PdfDocument
+from pazufa_pdf_parser import PdfDocument
 
 from bawue.parlis_client import ParlisClient
 from bawue.pdf_text import download_pdf, normalize_volltext, paragraph_quality_score, parse_pdf
@@ -67,7 +67,9 @@ def _analyze_pdf(url: str, doc: PdfDocument) -> dict:
         "url": url,
         "hash": doc.sha256,
         "pages": len(doc.pages),
-        "ocr_pages": sum(page.source is PageSource.OCR for page in doc.pages),
+        # Also counts pages whose OCR words were merged into a sparse text layer (source stays TEXT).
+        "ocr_pages": sum(page.ocr_confidence is not None for page in doc.pages),
+        "pages_without_text": sum(page.needs_ocr for page in doc.pages),  # OCR failed, off or past the limit
         "raw_len": len(raw_text),
         "normalized_len": len(normalized_text),
         "delta_len": len(raw_text) - len(normalized_text),
@@ -165,6 +167,8 @@ def _print_analysis(analysis: dict, verbosity: int, index: int) -> None:
     print(f"  Raw len:   {analysis['raw_len']:,} chars", file=sys.stderr)
     print(f"  Norm len:  {analysis['normalized_len']:,} chars  (delta: -{analysis['delta_len']:,})", file=sys.stderr)
     print(f"  OCR pages: {analysis['ocr_pages']}/{analysis['pages']}", file=sys.stderr)
+    if analysis["pages_without_text"]:
+        print(f"  Pages without text: {analysis['pages_without_text']}", file=sys.stderr)
 
     # Normalization step indicators
     steps = []
