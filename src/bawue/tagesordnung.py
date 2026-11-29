@@ -25,8 +25,8 @@ _DRUCKSACHE_RE = re.compile(r"Drucksache\s+(\d+/\d+)")
 # A reading of a Gesetzentwurf: only these have a Vorgang (DD-070).
 _GESETZENTWURF_TOP_RE = re.compile(r"(?:Erste|Zweite|Dritte) Beratung (?:des|der) Gesetzentw")
 _DRUCKSACHE_LINE_RE = re.compile(r"[–-]\s*Drucksache\b")  # noqa: RUF001 - the agenda uses an en dash
-# kreuzberg joins a line break but keeps its hyphen ("Untersuchungsaus-schusses", issue #20): dropped
-# between lowercase letters; compounds go on uppercase ("Baden-Württemberg"). pazufa-parser joins them itself.
+# kreuzberg joins a line break but keeps its hyphen ("Untersuchungsaus-schusses", issue #20).
+# shortcut: also joins real compounds ("baden-württembergischen"), until pazufa-parser reads the agenda (#233).
 _LINEBREAK_HYPHEN_RE = re.compile(r"(?<=[a-zäöüß])-(?=[a-zäöüß])")
 
 
