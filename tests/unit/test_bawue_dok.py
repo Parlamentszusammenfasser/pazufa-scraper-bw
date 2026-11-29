@@ -14,7 +14,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import aiohttp
 import pytest
-from pazufa_pdf_parser import Block, BlockKind, Metadata, Page, PageSource, PdfDocument, Report
+from pazufa_pdf_parser import Block, BlockKind, Issue, Metadata, Page, PageSource, PdfDocument, Report, Severity
 
 from bawue.bawue_dok import (
     BODY_PROMPT_BESCHLUSSEMPF,
@@ -39,13 +39,10 @@ from bawue.bawue_dok import (
     zusammenfassung_text,
 )
 from bawue.pdf_text import (
-    MAX_OCR_PAGES,
     PdfNotAvailableError,
     agenda_text,
     ausgegeben_datum,
     download_pdf,
-    extract_pdf_text,
-    is_garbled,
     normalize_volltext,
     paragraph_quality_score,
     parse_page_hint,
@@ -147,20 +144,12 @@ def _page(number: int, body: str = "", printed: str | None = None, header: str =
     )
 
 
-def _doc(pages: list[Page], sha256: str = SAMPLE_HASH) -> PdfDocument:
+def _doc(pages: list[Page], sha256: str = SAMPLE_HASH, issues: tuple[Issue, ...] = ()) -> PdfDocument:
     """A parsed PDF as pazufa-parser returns it."""
     meta = Metadata(title=None, author=None, created=None, modified=None, page_count=len(pages))
     return PdfDocument(
-        sha256=sha256, metadata=meta, pages=tuple(pages), report=Report(parser_version="test", issues=())
+        sha256=sha256, metadata=meta, pages=tuple(pages), report=Report(parser_version="test", issues=issues)
     )
-
-
-def _mock_extraction_result(content: str = SAMPLE_FULL_TEXT):
-    """Create a mock kreuzberg ExtractionResult."""
-    result = MagicMock()
-    result.content = content
-    result.metadata = {"created_at": "2026-01-15T12:00:00+00:00", "modified_at": "2026-01-15T12:00:00+00:00"}
-    return result
 
 
 def _patch_pdf_pipeline(text_and_hash=SAMPLE_TEXT_AND_HASH, doc: PdfDocument | None = None):
@@ -270,44 +259,6 @@ class TestDownloadPdf:
             await download_pdf(session, "https://example.com/huge.pdf")
 
 
-# ---------------------------------------------------------------------------
-# TestExtractPdfText
-# ---------------------------------------------------------------------------
-
-
-class TestExtractPdfText:
-    @pytest.mark.asyncio
-    async def test_extracts_text_and_hash(self, tmp_path):
-        pdf_file = tmp_path / "test.pdf"
-        pdf_file.write_bytes(SAMPLE_PDF_BYTES)
-
-        mock_result = _mock_extraction_result()
-        with patch("bawue.pdf_text.extract_file", new_callable=AsyncMock, return_value=mock_result) as mock_extract:
-            text, doc_hash = await extract_pdf_text(pdf_file)
-
-        assert text == SAMPLE_FULL_TEXT
-        assert doc_hash == SAMPLE_HASH
-        assert mock_extract.call_count == 1  # clean text: no OCR retry
-
-    @pytest.mark.asyncio
-    async def test_ocr_fallback_on_short_text(self, tmp_path):
-        pdf_file = tmp_path / "test.pdf"
-        pdf_file.write_bytes(SAMPLE_PDF_BYTES)
-
-        short_result = _mock_extraction_result(content="Too short")
-        ocr_result = _mock_extraction_result(content=SAMPLE_FULL_TEXT)
-
-        with patch(
-            "bawue.pdf_text.extract_file",
-            new_callable=AsyncMock,
-            side_effect=[short_result, ocr_result],
-        ):
-            text, doc_hash = await extract_pdf_text(pdf_file)
-
-        assert text == SAMPLE_FULL_TEXT
-        assert doc_hash == SAMPLE_HASH
-
-
 class TestReadPdf:
     """The draft match reads PDFs this way (DD-079): as enrichment stores them, no file left behind."""
 
@@ -321,11 +272,14 @@ class TestReadPdf:
 
     @pytest.mark.asyncio
     async def test_normalized_text(self, tmp_path):
+        """Line-break hyphens are joined ("abzu-senken", issue #20), compound hyphens kept."""
         pdf = self._downloaded(tmp_path)
         with patch("bawue.pdf_text.download_pdf", AsyncMock(return_value=pdf)):
             text = await read_pdf(MagicMock(), self.URL)
 
-        assert "abzusenken" in text  # the extracted text has "abzu-senken" (issue #20)
+        for joined in ("abzusenken", "Lebensjahr", "Wahltag", "Gesellschaft", "Jugendverbänden"):
+            assert joined in text
+        assert "Baden-Württemberg" in text
         assert not pdf.exists()
 
     @pytest.mark.asyncio
@@ -333,7 +287,7 @@ class TestReadPdf:
         pdf = self._downloaded(tmp_path)
         with (
             patch("bawue.pdf_text.download_pdf", AsyncMock(return_value=pdf)),
-            patch("bawue.pdf_text.extract_file", AsyncMock(side_effect=RuntimeError("kreuzberg"))),
+            patch("bawue.pdf_text.parse", side_effect=RuntimeError("unreadable")),
             pytest.raises(RuntimeError),
         ):
             await read_pdf(MagicMock(), self.URL)
@@ -830,7 +784,7 @@ class TestEnrichDokument:
 
         # download_pdf receives the full URL (fragment stripping happens inside)
         mock_download.assert_called_once_with(session, page_url)
-        mock_parse.assert_called_once_with(Path("/tmp/fake.pdf"), 33)
+        mock_parse.assert_called_once_with(Path("/tmp/fake.pdf"), 33, url=page_url)
         # dok.link preserves the original URL with fragment
         assert result.dokument.link == page_url
 
@@ -1537,21 +1491,8 @@ class TestNormalizeVolltext:
             pytest.param("Deﬁnition eines Begriffs", "Definition eines Begriffs", id="nfkc"),
             pytest.param("Ein \ufffd Text mit \ufffd Zeichen", "Ein Text mit Zeichen", id="replacement-char"),
             pytest.param("ausgezeich\ufffdnet", "ausgezeichnet", id="replacement-char-joins-word"),
-            # Line-break hyphenation (issue #20): kreuzberg keeps the hyphen of a joined break.
-            pytest.param("auf 16 Jahre abzu-senken. Damit", "auf 16 Jahre abzusenken. Damit", id="issue20-inline"),
-            pytest.param("auf 16 Jahre abzu-\nsenken.", "auf 16 Jahre abzusenken.", id="issue20-across-newline"),
-            pytest.param("die \u00c4n-derung", "die \u00c4nderung", id="issue20-umlaut"),
-            # Genuine compounds continue uppercase and stay intact.
-            pytest.param("das Land Baden-W\u00fcrttemberg", "das Land Baden-W\u00fcrttemberg", id="compound"),
-            pytest.param("per E-Mail", "per E-Mail", id="hyphen-before-uppercase"),
-            # Issue #30: real tokens from Drucksache 17/1000 ("Rich terinnen" in the V-215974 summary).
-            pytest.param(
-                "planm\u00e4\u00dfigen Beamtinnen und Beamten oder Richte-rinnen und Richtern",
-                "planm\u00e4\u00dfigen Beamtinnen und Beamten oder Richterinnen und Richtern",
-                id="issue30-richterinnen",
-            ),
-            pytest.param("und Beam-ten sowie", "und Beamten sowie", id="issue30-beamten"),
-            pytest.param("im Ein-gangsamt oder", "im Eingangsamt oder", id="issue30-eingangsamt"),
+            # pazufa-parser joins line-break hyphens itself: what is left is in the PDF, mostly compounds (PlPr 18/10).
+            pytest.param("die grün-schwarze Koalition", "die grün-schwarze Koalition", id="compound-kept"),
         ],
     )
     def test_normalizes(self, text, expected):
@@ -1681,74 +1622,6 @@ class TestEnrichDokumentSanitization:
 
 
 # ---------------------------------------------------------------------------
-# TestIsGarbled
-# ---------------------------------------------------------------------------
-
-
-class TestIsGarbled:
-    @pytest.mark.parametrize(
-        "text",
-        [
-            pytest.param(
-                "Gemäß § 50a Absatz 2 der Geschäftsordnung habe ich im Einvernehmen "
-                "mit den Antragstellern die Landesregierung gebeten, zu dem Gesetzentwurf "
-                "der Fraktion FDP/DVP die Anhörung durchzuführen.",
-                id="clean-german",
-            ),
-            # German umlauts (U+00C4-U+00FC) are NOT Latin Extended.
-            pytest.param("Änderung des Gesetzes für Straßenverkehr mit Ölprüfung und Übergabe", id="umlauts"),
-            # ASCII shift without C1 chars leaves no reliable signal; normalize_volltext's
-            # paragraph scoring (vowelless words + uppercase ratio) still removes it.
-            pytest.param(
-                "6WlGWHWDJ%DGHQUWWHPEHUJ3RVWIDFK6WXWWJDUW )UDNWLRQGHU)'3'93]XU:LHGHUHLQIKUXQJ", id="shift-without-c1"
-            ),
-            # A stray C1 char in otherwise clean text must not trigger the OCR retry.
-            pytest.param(
-                "Landtag von Baden-Württemberg, Drucksache 17/1201, Änderungsanträge zum Haushalt. " * 4 + "\x81",
-                id="c1-below-threshold",
-            ),
-            # 4 Latin Extended of 99 alpha chars ≈ 4 %, just below the 5 % threshold.
-            pytest.param("a" * 95 + "ůĂƐŝ", id="latin-ext-below-threshold"),
-            pytest.param("", id="empty"),
-            pytest.param("Kurz.", id="too-short"),
-        ],
-    )
-    def test_not_garbled(self, text):
-        assert is_garbled(text) is False
-
-    @pytest.mark.parametrize(
-        "text",
-        [
-            # DD-015 Muster 1: Latin Extended characters from a broken ToUnicode CMap.
-            pytest.param(
-                "ZĞ͗'ĞƐĞƚǌĞŶƚǁƵƌĨĚĞƌ&ƌĂŬƚŝŽŶĚĞƌ&WͬsWͲ'ĞƐĞƚǌǌƵƌtŝĞĚĞƌŚĞƌƐƚĞůůƵŶŐĚĞƌsĞƌďŝŶĚůŝĐŚŬĞŝƚĚĞƌ'ƌƵŶĚƐĐŚƵůĞŵƉĨĞŚůƵŶŐ",
-                id="latin-extended",
-            ),
-            # Clean first page, garbled rest: overall garbled.
-            pytest.param(
-                "Landtag von Baden-Württemberg\n17. Wahlperiode\nDrucksache 17/4244\n" * 3
-                + "ůĂƐƐĞŶŵŝƚǀĞƌŐůĞŝĐŚďĂƌĞŶĞŐĂďƵŶŐĞŶƵŶĚ " * 20,
-                id="mixed",
-            ),
-            # DD-015 Muster 2 (issue #20): verbatim kreuzberg output for page 2 of Drucksache
-            # 17/1201, every glyph shifted, umlauts in the C1 range (5 / 367 ≈ 1.4 %).
-            pytest.param(
-                "6HLWHYRQ\n/DQGWDJ-YRQ%DGHQ:\x81UWWHPEHUJ  'UXFNVDFKH\n:DKOSHULRGH  (LQJDQJ\n\n\n\n"
-                "bQGHUXQJVDQWUDJ GHU)UDNWLRQ*5h1(XQG\nGHU)UDNWLRQ-GHU&'8\n\n\n"
-                "]X-GHU%HVFKOXVVHPSIHKOXQJ-GHV$XVVFKXVVHV-I\x81U)LQDQ]HQ\n±'UXFNVDFKH1XPPHU\n\n\n"
-                "]X-GHP(QWZXUI-GHV-6WDDWVKDXVKDOWVSODQV-I\x81U\n\n\n'HU/DQGWDJ-ZROOH-EHVFKOLH\x89HQ\n\n"
-                "(LQ]HOSODQ /DQGWDJ\n\n.DSLWHO $OOJHPHLQH%HZLOOLJXQJHQ\n\n=X-lQGHUQ\n6\n\n"
-                "7LWHO\n7LW*U ).= =ZHFNEHVWLPPXQJ\n%HWUDJ\nI\x81U\n\n7VG(85\n"
-                "   %HLKLOIHQ-DXIJUXQG-GHU%HLKLOIHYHURUGQXQJ-XGJORKQH-9HU\nVRUJXQJVHPSIlQJHU-LQQHQ\n",
-                id="issue20-shift-with-c1",
-            ),
-        ],
-    )
-    def test_garbled(self, text):
-        assert is_garbled(text) is True
-
-
-# ---------------------------------------------------------------------------
 # Improvement 1: TestVorwortExtraction
 # ---------------------------------------------------------------------------
 
@@ -1811,181 +1684,6 @@ class TestLLMMetrics:
         """Issue #56: the summaries print the block without a `total > 0` guard."""
         assert LLMMetrics().format_lines() == []
 
-    def test_above_threshold_is_garbled(self):
-        """Just above the threshold should be flagged."""
-        # 80 clean ASCII alpha chars + 20 Latin Extended = 20/100 = 20% (above 5%)
-        clean = "a" * 80
-        garbled = "ůĂƐŝĞŶŵŝƚǀĞƌŐůĞŝĐŚďĂ"  # 20 Latin Extended chars
-        text = clean + garbled
-        assert is_garbled(text) is True
-
-
-# ---------------------------------------------------------------------------
-# TestExtractPdfTextOcrRetry
-# ---------------------------------------------------------------------------
-
-
-class TestExtractPdfTextOcrRetry:
-    @pytest.mark.asyncio
-    async def test_ocr_retry_on_garbled_text(self, tmp_path):
-        """When normal extraction returns garbled text, should retry with OCR."""
-        pdf_file = tmp_path / "test.pdf"
-        pdf_file.write_bytes(SAMPLE_PDF_BYTES)
-
-        garbled_text = "ůĂƐƐĞŶŵŝƚǀĞƌŐůĞŝĐŚďĂƌĞŶĞŐĂďƵŶŐĞŶƵŶĚ " * 10
-        clean_text = "Dies ist ein korrekter deutscher Text mit genügend Zeichen für den Test."
-
-        garbled_result = _mock_extraction_result(content=garbled_text)
-        ocr_result = _mock_extraction_result(content=clean_text)
-
-        with patch(
-            "bawue.pdf_text.extract_file",
-            new_callable=AsyncMock,
-            side_effect=[garbled_result, ocr_result],
-        ):
-            text, _hash = await extract_pdf_text(pdf_file)
-
-        assert text == clean_text
-        assert "ůĂƐƐĞŶ" not in text
-
-    @pytest.mark.asyncio
-    async def test_ocr_retry_uses_german_language(self, tmp_path):
-        """OCR retry must use language='deu' for proper German text extraction."""
-        pdf_file = tmp_path / "test.pdf"
-        pdf_file.write_bytes(SAMPLE_PDF_BYTES)
-
-        garbled_text = "ůĂƐƐĞŶŵŝƚǀĞƌŐůĞŝĐŚďĂƌĞŶĞŐĂďƵŶŐĞŶƵŶĚ " * 10
-        clean_text = "Korrekter deutscher Volltext mit ausreichender Länge."
-
-        garbled_result = _mock_extraction_result(content=garbled_text)
-        ocr_result = _mock_extraction_result(content=clean_text)
-
-        with patch(
-            "bawue.pdf_text.extract_file",
-            new_callable=AsyncMock,
-            side_effect=[garbled_result, ocr_result],
-        ) as mock_extract:
-            await extract_pdf_text(pdf_file)
-
-        # Second call (OCR retry) should use force_ocr=True and language='deu'
-        assert mock_extract.call_count == 2
-        ocr_call_config = mock_extract.call_args_list[1].kwargs["config"]
-        assert ocr_call_config.force_ocr is True
-        assert ocr_call_config.ocr is not None
-        assert ocr_call_config.ocr.language == "deu"
-
-    @pytest.mark.asyncio
-    @pytest.mark.parametrize("content", ["", "ůĂƐƐĞŶŵŝƚǀĞƌŐůĞŝĐŚďĂƌĞŶĞŐĂďƵŶŐĞŶƵŶĚ " * 10])
-    async def test_issue182_no_ocr_past_max_ocr_pages(self, tmp_path, content):
-        """Issue #182: OCR time grows with pages, so a longer PDF keeps its native text."""
-        pdf_file = tmp_path / "test.pdf"
-        pdf_file.write_bytes(SAMPLE_PDF_BYTES)
-        result = _mock_extraction_result(content=content)
-        result.metadata["page_count"] = MAX_OCR_PAGES + 1
-
-        with patch("bawue.pdf_text.extract_file", new_callable=AsyncMock, return_value=result) as mock_extract:
-            text, _hash = await extract_pdf_text(pdf_file)
-
-        assert mock_extract.call_count == 1
-        assert text == content
-
-    @pytest.mark.asyncio
-    async def test_ocr_failure_keeps_original_text(self, tmp_path):
-        """If OCR retry also returns garbled text, keep original (normalize will strip)."""
-        pdf_file = tmp_path / "test.pdf"
-        pdf_file.write_bytes(SAMPLE_PDF_BYTES)
-
-        garbled_text = "ůĂƐƐĞŶŵŝƚǀĞƌŐůĞŝĐŚďĂƌĞŶĞŐĂďƵŶŐĞŶƵŶĚ " * 10
-
-        garbled_result = _mock_extraction_result(content=garbled_text)
-        still_garbled = _mock_extraction_result(content=garbled_text)
-
-        with patch(
-            "bawue.pdf_text.extract_file",
-            new_callable=AsyncMock,
-            side_effect=[garbled_result, still_garbled],
-        ):
-            text, _ = await extract_pdf_text(pdf_file)
-
-        # Original text returned when OCR doesn't improve it
-        assert text == garbled_text
-
-    @pytest.mark.asyncio
-    async def test_ocr_rejected_when_it_yields_less_usable_text(self, tmp_path):
-        """A clean-but-shorter OCR result must not replace a partly garbled original.
-
-        `is_garbled` measures the whole document, so it also fires on PDFs whose
-        text is only partly broken. OCR replaces everything — including the pages
-        that extracted cleanly — so "not garbled" alone is too weak a bar.
-        """
-        pdf_file = tmp_path / "test.pdf"
-        pdf_file.write_bytes(SAMPLE_PDF_BYTES)
-
-        # Mostly clean German prose, with a garbled tail that trips is_garbled.
-        clean_body = "Der Landtag wolle beschließen, den Gesetzentwurf unverändert anzunehmen. " * 10
-        garbled_tail = "ůĂƐƐĞŶŵŝƚǀĞƌŐůĞŝĐŚďĂƌĞŶĞŐĂďƵŶŐĞŶƵŶĚ " * 3
-        partly_garbled = f"{clean_body}\n\n{garbled_tail}"
-        # OCR came back clean but recovered far less of the document.
-        sparse_ocr = "Der Landtag wolle beschließen, den Gesetzentwurf anzunehmen."
-
-        assert is_garbled(partly_garbled) is True
-        assert is_garbled(sparse_ocr) is False
-
-        with patch(
-            "bawue.pdf_text.extract_file",
-            new_callable=AsyncMock,
-            side_effect=[
-                _mock_extraction_result(content=partly_garbled),
-                _mock_extraction_result(content=sparse_ocr),
-            ],
-        ):
-            text, _ = await extract_pdf_text(pdf_file)
-
-        assert text == partly_garbled
-
-    @pytest.mark.asyncio
-    async def test_ocr_exception_keeps_original_text(self, tmp_path):
-        """If OCR retry raises an exception, keep original text."""
-        pdf_file = tmp_path / "test.pdf"
-        pdf_file.write_bytes(SAMPLE_PDF_BYTES)
-
-        garbled_text = "ůĂƐƐĞŶŵŝƚǀĞƌŐůĞŝĐŚďĂƌĞŶĞŐĂďƵŶŐĞŶƵŶĚ " * 10
-
-        garbled_result = _mock_extraction_result(content=garbled_text)
-
-        with patch(
-            "bawue.pdf_text.extract_file",
-            new_callable=AsyncMock,
-            side_effect=[garbled_result, RuntimeError("OCR failed")],
-        ):
-            text, _ = await extract_pdf_text(pdf_file)
-
-        assert text == garbled_text
-
-    @pytest.mark.asyncio
-    async def test_logs_garbled_detection(self, tmp_path, caplog):
-        """Should log a warning when garbled text is detected."""
-        pdf_file = tmp_path / "test.pdf"
-        pdf_file.write_bytes(SAMPLE_PDF_BYTES)
-
-        garbled_text = "ůĂƐƐĞŶŵŝƚǀĞƌŐůĞŝĐŚďĂƌĞŶĞŐĂďƵŶŐĞŶƵŶĚ " * 10
-        clean_text = "Korrekter Text mit ausreichender Länge für den Test hier."
-
-        garbled_result = _mock_extraction_result(content=garbled_text)
-        ocr_result = _mock_extraction_result(content=clean_text)
-
-        with (
-            patch(
-                "bawue.pdf_text.extract_file",
-                new_callable=AsyncMock,
-                side_effect=[garbled_result, ocr_result],
-            ),
-            caplog.at_level(logging.WARNING, logger="bawue.pdf_text"),
-        ):
-            await extract_pdf_text(pdf_file)
-
-        assert any("garbled" in r.message.lower() for r in caplog.records)
-
 
 # ---------------------------------------------------------------------------
 # TestPageHintExtraction
@@ -2020,7 +1718,7 @@ class TestPageHintExtraction:
         """The real PlPr 18/10 S. 286-296: a window of _WINDOW_PAGES from the anchor, the whole PDF past its end."""
         monkeypatch.setattr("bawue.pdf_text._WINDOW_PAGES", 3)
 
-        doc = await parse_pdf(PDF_FIXTURES / "18_0010_S286-296.pdf", hint)
+        doc = await parse_pdf(PDF_FIXTURES / "18_0010_S286-296.pdf", hint, url="18_0010.pdf")
 
         assert [page.number for page in doc.pages] == pages
         assert doc.sha256 == hashlib.sha256((PDF_FIXTURES / "18_0010_S286-296.pdf").read_bytes()).hexdigest()
@@ -2030,17 +1728,29 @@ class TestPageHintExtraction:
         """A window of only a page number or "TODO" is not persisted as the volltext."""
         window, whole = _doc([_page(2, "6")]), _doc([_page(1, SAMPLE_FULL_TEXT), _page(2, "6")])
         with patch("bawue.pdf_text.parse", side_effect=[window, whole]) as parse:
-            assert await parse_pdf(Path("x.pdf"), 2) is whole
+            assert await parse_pdf(Path("x.pdf"), 2, url="x.pdf") is whole
 
         assert parse.call_args_list[1].args[1].first_page is None
 
     @pytest.mark.asyncio
-    async def test_issue217_parser_warnings_are_logged(self, caplog):
-        """The parser records problems instead of logging them; an anchor past the end is one."""
+    async def test_issue218_a_discarded_window_is_not_logged(self, caplog):
+        """Only the parse that is returned is logged: an anchor past the end falls back to the whole PDF."""
         with caplog.at_level(logging.WARNING, logger="bawue.pdf_text"):
-            await parse_pdf(PDF_FIXTURES / "18_0010_S286-296.pdf", 12)
+            await parse_pdf(PDF_FIXTURES / "18_0010_S286-296.pdf", 12, url="18_0010.pdf")
 
-        assert "page_range_empty" in caplog.text
+        assert "page_range_empty" not in caplog.text
+
+    @pytest.mark.asyncio
+    async def test_issue218_failed_ocr_is_logged_as_error(self, caplog):
+        """A failed OCR is not retried: the page stays empty and the error shows in the logs."""
+        failed = Issue(severity=Severity.ERROR, step="ocr", code="ocr_failed", message="OCR failed", page=1)
+        doc = _doc([_page(1, "")], issues=(failed,))
+        with patch("bawue.pdf_text.parse", return_value=doc), caplog.at_level(logging.WARNING, logger="bawue.pdf_text"):
+            assert await parse_pdf(Path("x.pdf"), url="https://example.org/x.pdf") is doc
+
+        assert [(r.levelname, r.getMessage()) for r in caplog.records] == [
+            ("ERROR", "pazufa-parser ocr_failed (https://example.org/x.pdf, page 1): OCR failed")
+        ]
 
     @pytest.mark.asyncio
     async def test_issue217_two_parses_at_a_time(self):
@@ -2055,7 +1765,7 @@ class TestPageHintExtraction:
             return _doc([_page(1, SAMPLE_FULL_TEXT)])
 
         with patch("bawue.pdf_text.parse", side_effect=slow_parse):
-            await asyncio.gather(*(parse_pdf(Path("x.pdf")) for _ in range(5)))
+            await asyncio.gather(*(parse_pdf(Path("x.pdf"), url="x.pdf") for _ in range(5)))
 
         assert max(peak) == 2
 
@@ -2448,14 +2158,13 @@ class TestIssue74AgendaPages:
 
     @pytest.mark.asyncio
     async def test_agenda_text_is_normalized_like_volltext(self):
-        """Same cleaning as the window: markup stripped, hyphen artefacts rejoined (issue #20)."""
+        """Same cleaning as the window: markup stripped, compounds kept."""
         doc = _protocol(range(31, 61), 256)
-        page_32 = _page(32, "SEITE-32 Kosten abzu-senken <script>x</script> " + doc.pages[1].text(), printed="288")
+        page_32 = _page(32, "SEITE-32 die grün-schwarze <script>x</script> " + doc.pages[1].text(), printed="288")
         doc = _doc([doc.pages[0], page_32, *doc.pages[2:]])
         _, [prompt] = await self._enrich(list(range(287, 292)), doc=doc)
 
-        assert "abzusenken" in prompt
-        assert "abzu-senken" not in prompt and "<script>" not in prompt
+        assert "grün-schwarze" in prompt and "<script>" not in prompt
 
     @pytest.mark.asyncio
     async def test_every_segment_is_kept(self):
@@ -2543,7 +2252,7 @@ class TestIssue74AgendaPages:
 def plpr_18_10() -> PdfDocument:
     import asyncio
 
-    return asyncio.run(parse_pdf(PDF_FIXTURES / "18_0010_S286-296.pdf", 2))
+    return asyncio.run(parse_pdf(PDF_FIXTURES / "18_0010_S286-296.pdf", 2, url="18_0010.pdf"))
 
 
 class TestIssue74RealProtocol:

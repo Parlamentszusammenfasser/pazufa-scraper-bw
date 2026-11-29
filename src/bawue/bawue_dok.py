@@ -615,7 +615,7 @@ async def enrich_dokument(
             return EnrichmentResult(dokument=dok, download_failed=True)
 
         # The parsed #page=N window (or the whole PDF); a protocol picks its agenda pages from it (issue #74).
-        parsed = await parse_pdf(pdf_path, page_hint)
+        parsed = await parse_pdf(pdf_path, page_hint, url=dok.link)
         file_hash = parsed.sha256
         full_text = normalize_volltext(parsed.text())
 

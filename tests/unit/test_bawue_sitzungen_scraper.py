@@ -611,6 +611,18 @@ class TestIssue66Tops:
         assert "Tagesordnung" in caplog.text
 
     @pytest.mark.asyncio
+    async def test_issue218_agenda_without_text_is_logged(self, caplog):
+        """A scanned agenda gives no TOPs: kreuzberg reads it without OCR, so the log must say so."""
+        with (
+            patch("bawue.bawue_sitzungen_scraper.extract_pdf_text", AsyncMock(return_value="")),
+            caplog.at_level(logging.WARNING, logger="bawue.bawue_sitzungen_scraper"),
+        ):
+            _scraper, sitzungen = await self._extract(_site())
+
+        assert sitzungen[0].tops == []
+        assert "no TOPs read" in caplog.text
+
+    @pytest.mark.asyncio
     async def test_invalid_date_in_a_file_name_leaves_the_kalender_intact(self, caplog):
         """The link regex accepts 2026-02-30: only that link is skipped (review of PR #124)."""
         html = b'<a href="/resource/blob/1/ab/2026-02-30_15_Plenarsitzung.pdf">x</a>' + _AGENDA_HTML

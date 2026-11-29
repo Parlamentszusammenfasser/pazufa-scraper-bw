@@ -85,7 +85,7 @@ async def _extract_window(url: str, page_hint: int) -> str:
     async with aiohttp.ClientSession() as session:
         path = await download_pdf(session, url)
         try:
-            text = (await parse_pdf(path, page_hint)).text()
+            text = (await parse_pdf(path, page_hint, url=url)).text()
         finally:
             path.unlink(missing_ok=True)
     return normalize_volltext(text)

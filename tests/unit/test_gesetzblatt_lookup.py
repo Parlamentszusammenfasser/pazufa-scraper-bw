@@ -2,6 +2,7 @@
 
 from datetime import UTC, datetime
 from pathlib import Path
+from types import SimpleNamespace
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -93,20 +94,29 @@ def _pdf_client(**kwargs) -> MagicMock:
 
 
 def _extracted(text: str):
-    return patch("bawue.gesetzblatt_lookup.extract_pdf_text", return_value=(text, "hash"))
+    return patch("bawue.gesetzblatt_lookup.parse_pdf", return_value=SimpleNamespace(text=lambda: text))
 
 
 class TestInkrafttretenIssue98:
     """GitHub issue #98 / DD-071: the latest date the law's Inkrafttreten clause names."""
 
     @pytest.mark.asyncio
+    async def test_issue218_reads_the_real_pdf(self):
+        """GBl 2026 Nr. 12 through pazufa-parser: issued 27.02.2026, in force the day after."""
+        client = _client()
+        client.fetch_pdf.return_value = (
+            Path(__file__).parent.parent / "fixtures" / "gesetzblatt" / "GBl-2026-12.pdf"
+        ).read_bytes()
+        assert await GesetzblattDateLookup(client).inkrafttreten(2026, 12) == datetime(2026, 2, 28, tzinfo=UTC)
+
+    @pytest.mark.asyncio
     async def test_reads_the_cited_pdf(self):
         client = _pdf_client()
-        with _extracted(_LNRSCHG):
+        with _extracted(_LNRSCHG) as parse:
             assert await GesetzblattDateLookup(client).inkrafttreten(2026, 14) == datetime(2026, 6, 1, tzinfo=UTC)
-        client.fetch_pdf.assert_called_once_with(
-            "https://www.baden-wuerttemberg.de/index.php?eID=dumpFile&f=1&fn=GBl2026011.pdf"
-        )
+        url = "https://www.baden-wuerttemberg.de/index.php?eID=dumpFile&f=1&fn=GBl2026011.pdf"
+        client.fetch_pdf.assert_called_once_with(url)
+        parse.assert_awaited_once_with(b"%PDF", url=url)
 
     @pytest.mark.asyncio
     async def test_staggered_clause_yields_the_latest_date(self):

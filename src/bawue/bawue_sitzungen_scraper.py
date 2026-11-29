@@ -182,13 +182,16 @@ class BawueSitzungenScraper(SitzungsScraper):
             try:
                 pdf_path = await download_pdf(self.session, url)
                 try:
-                    text, _hash = await extract_pdf_text(pdf_path)
+                    text = await extract_pdf_text(pdf_path)
                 finally:
                     pdf_path.unlink(missing_ok=True)
             except Exception as e:
                 logger.warning("Tagesordnung %s unreadable, no TOPs for %s: %s", url, datum, e)
                 continue
-            agendas[datum.isoformat()] = (nummer, parse_tops(text))
+            tops = parse_tops(text)
+            if not tops:  # a scanned agenda: kreuzberg reads it without OCR (until #233)
+                logger.warning("Tagesordnung %s: no TOPs read for %s", url, datum)
+            agendas[datum.isoformat()] = (nummer, tops)
         return agendas
 
     async def _build_tops(self, date_key: str, parsed: list[ParsedTop], termin: datetime.datetime) -> list[Top]:
