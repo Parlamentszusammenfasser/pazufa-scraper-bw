@@ -101,6 +101,15 @@ class TestInkrafttretenIssue98:
     """GitHub issue #98 / DD-071: the latest date the law's Inkrafttreten clause names."""
 
     @pytest.mark.asyncio
+    async def test_issue218_reads_the_real_pdf(self):
+        """GBl 2026 Nr. 12 through pazufa-parser: issued 27.02.2026, in force the day after."""
+        client = _client()
+        client.fetch_pdf.return_value = (
+            Path(__file__).parent.parent / "fixtures" / "gesetzblatt" / "GBl-2026-12.pdf"
+        ).read_bytes()
+        assert await GesetzblattDateLookup(client).inkrafttreten(2026, 12) == datetime(2026, 2, 28, tzinfo=UTC)
+
+    @pytest.mark.asyncio
     async def test_reads_the_cited_pdf(self):
         client = _pdf_client()
         with _extracted(_LNRSCHG) as parse:
