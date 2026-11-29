@@ -24,6 +24,9 @@ XSS-Prüfung des Backends aus (HTTP 400).
    (C1, Latin-Extended-B, vokallose lange Wörter, > 60 % Großbuchstaben).
 3. **Spitze Klammern** werden zu `‹`/`›`.
 
+**Konsequenz:** Scheitert OCR einer Seite, bleibt sie ohne Text: ERROR im Log mit der URL,
+kein neuer Versuch (Issue #218).
+
 **pazufa-parser statt kreuzberg (Issue #216):** Verglichen an 123 WP-17/18-Fundstellen.
 Der Parser erkennt dasselbe Ausgegeben-Datum (52 von 52),
 aber nur mit `furniture_text()`, denn die Fußzeile ist dort Furniture. Er schneidet dieselben
