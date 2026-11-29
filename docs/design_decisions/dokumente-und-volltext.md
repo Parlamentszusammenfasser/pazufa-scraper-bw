@@ -7,7 +7,7 @@ ohne LLM lädt der Scraper keine PDFs, `volltext` bleibt `TODO`, `hash_` ein Pla
 (DD-048).
 
 <a id="dd-015"></a>
-## DD-015: Kaputte PDF-Schriften: Erkennung, OCR-Retry, XSS-Schutz
+## DD-015: Kaputte PDF-Schriften: Erkennung, OCR, XSS-Schutz
 
 **Kontext:** Manche Landtags-PDFs (vor allem angehängte Stellungnahmen) haben Schriften mit
 falschen Unicode-Zuordnungen: Latin-Extended-Zeichen statt Buchstaben oder eine
@@ -23,10 +23,6 @@ XSS-Prüfung des Backends aus (HTTP 400).
 2. **Absätze filtern:** `normalize_volltext()` verwirft Absätze mit schlechter Qualität
    (C1, Latin-Extended-B, vokallose lange Wörter, > 60 % Großbuchstaben).
 3. **Spitze Klammern** werden zu `‹`/`›`.
-
-**Konsequenz:** Kalibriert an 925 WP-17-PDFs: C1 tritt nur bei echtem Garbling auf, keine
-Fehlalarme. OCR kostet viel (17/1104: 121 s statt 0,2 s) und rettet bis Faktor 4,6 mehr
-Text.
 
 **pazufa-parser statt kreuzberg (Issue #216):** Verglichen an 123 WP-17/18-Fundstellen.
 Der Parser erkennt dasselbe Ausgegeben-Datum (52 von 52),

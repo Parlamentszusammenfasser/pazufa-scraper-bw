@@ -1,19 +1,10 @@
 """Integration test for GitHub issue #20, using the real source document.
 
-Issue #20 (https://github.com/Parlamentszusammenfasser/pazufa-scraper-bw/issues/20)
-reported that ``is_garbled()`` only recognises DD-015's "Muster 1"
-(Latin-Extended substitution) and misses "Muster 2" — the constant ASCII shift
-that also emits C1 control characters. Drucksache 17/1201 (Änderungsanträge zum
-Staatshaushaltsplan 2022) is affected by Muster 2 only:
-
-* page 1 (the Landtag cover sheet) extracts cleanly,
-* pages 2-5 carry the actual Änderungsanträge, but every glyph comes out shifted
-  (``6HLWH`` → ``Seite``, ``bQGHUXQJVDQWUDJ`` → ``Änderungsantrag``).
-
-Because the shifted text contains no Latin-Extended characters, ``is_garbled()``
-returned ``False``, the OCR retry never ran, and ``normalize_volltext()`` then
-stripped the garbled paragraphs — leaving the Station with (near-)empty volltext
-instead of the content OCR can recover.
+Issue #20 (https://github.com/Parlamentszusammenfasser/pazufa-scraper-bw/issues/20):
+pages 2-5 of Drucksache 17/1201 (Änderungsanträge zum Staatshaushaltsplan 2022) carry
+DD-015's "Muster 2", a constant ASCII shift with C1 control characters (``6HLWH`` →
+``Seite``). The text was not OCRed, ``normalize_volltext()`` stripped it as garbled, and
+the Station kept a (near-)empty volltext. These pages must come back as text via OCR.
 
 Runs the real pipeline against the real PDF: network + Tesseract (``deu``)
 required, no LLM.
