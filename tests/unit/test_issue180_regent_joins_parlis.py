@@ -186,14 +186,14 @@ async def test_issue180_new_bill_takes_over_the_draft():
     exists.assert_called_once_with(ANY, _own_api_id(BVANP))
     assert _uebernahmen(cache) == {BVANP.slug: {"vorgnr": BVANP.vid, "api_id": regent.api_id}}
     # A wrong match would be silent otherwise.
-    assert scraper._entwurf_joins == [f"{BVANP.vid} ← {BVANP.slug} (0.86)"]
+    assert scraper._entwurf_joins == [f"{BVANP.vid} ← {BVANP.slug} (0.87)"]
 
 
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("pair", "uploaded", "score"),
     [
-        (BVANP, True, "0.86"),  # a second api_id would make the backend find two Vorgänge (AmbiguousMatch)
+        (BVANP, True, "0.87"),  # a second api_id would make the backend find two Vorgänge (AmbiguousMatch)
         (HBEGLG, False, "0.89"),  # 18/701: never merged into a gg-land-parl draft; its api_id gave HTTP 500
     ],
 )
