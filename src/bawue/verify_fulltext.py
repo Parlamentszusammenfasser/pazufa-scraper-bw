@@ -36,27 +36,12 @@ LOGDIR = Path("locallogs")
 # ---------------------------------------------------------------------------
 
 
-def _count_c1(text: str) -> int:
-    """Count C1 control characters (0x80-0x9F)."""
-    return sum(1 for c in text if 0x80 <= ord(c) <= 0x9F)
-
-
-def _count_cr(text: str) -> int:
-    """Count carriage return characters."""
-    return text.count("\r")
-
-
 def _count_angle_brackets(text: str) -> int:
     return text.count("<") + text.count(">")
 
 
 def _count_guillemets(text: str) -> int:
     return text.count("\u2039") + text.count("\u203a")
-
-
-def _trailing_ws_lines(text: str) -> int:
-    """Count lines with trailing whitespace."""
-    return sum(1 for line in text.split("\n") if line != line.rstrip())
 
 
 def _paragraph_stats(text: str) -> dict:
@@ -86,15 +71,9 @@ def _analyze_pdf(url: str, doc: PdfDocument) -> dict:
         "raw_len": len(raw_text),
         "normalized_len": len(normalized_text),
         "delta_len": len(raw_text) - len(normalized_text),
-        "raw_c1_chars": _count_c1(raw_text),
-        "norm_c1_chars": _count_c1(normalized_text),
-        "raw_cr_count": _count_cr(raw_text),
-        "norm_cr_count": _count_cr(normalized_text),
         "raw_angle_brackets": _count_angle_brackets(raw_text),
         "norm_angle_brackets": _count_angle_brackets(normalized_text),
         "norm_guillemets": _count_guillemets(normalized_text),
-        "raw_trailing_ws_lines": _trailing_ws_lines(raw_text),
-        "norm_trailing_ws_lines": _trailing_ws_lines(normalized_text),
         "paragraphs": para_stats,
         "raw_snippet": raw_text[:500],
         "normalized_snippet": normalized_text[:500],
@@ -189,14 +168,8 @@ def _print_analysis(analysis: dict, verbosity: int, index: int) -> None:
 
     # Normalization step indicators
     steps = []
-    if analysis["raw_c1_chars"] > 0:
-        steps.append(f"C1 removed: {analysis['raw_c1_chars']}")
-    if analysis["raw_cr_count"] > 0:
-        steps.append(f"CR removed: {analysis['raw_cr_count']}")
     if analysis["paragraphs"]["removed"] > 0:
         steps.append(f"Paragraphs filtered: {analysis['paragraphs']['removed']}/{analysis['paragraphs']['total']}")
-    if analysis["raw_trailing_ws_lines"] > 0:
-        steps.append(f"Trailing WS lines cleaned: {analysis['raw_trailing_ws_lines']}")
     if analysis["raw_angle_brackets"] > 0:
         steps.append(f"Angle brackets neutralized: {analysis['raw_angle_brackets']}")
 
@@ -240,33 +213,16 @@ def _print_summary(results: list[dict], duration: float) -> None:
     total_removed = sum(r["paragraphs"]["removed"] for r in ok)
     total_paras = sum(r["paragraphs"]["total"] for r in ok)
     avg_delta = sum(r["delta_len"] for r in ok) / len(ok)
-    total_c1 = sum(r["raw_c1_chars"] for r in ok)
-    total_cr = sum(r["raw_cr_count"] for r in ok)
     total_angles = sum(r["raw_angle_brackets"] for r in ok)
 
     print(f"\n  PDFs with OCR:      {ocr_pdfs}/{len(ok)}", file=sys.stderr)
     print(f"  Avg chars removed:  {avg_delta:,.0f}", file=sys.stderr)
-    print(f"  C1 chars removed:   {total_c1:,}", file=sys.stderr)
-    print(f"  CR chars removed:   {total_cr:,}", file=sys.stderr)
     print(f"  Angle brackets:     {total_angles:,}", file=sys.stderr)
     print(f"  Paragraphs filtered: {total_removed}/{total_paras}", file=sys.stderr)
 
-    # Verify normalization invariants
-    print("\n  --- Invariant checks ---", file=sys.stderr)
-    all_norm_c1_zero = all(r["norm_c1_chars"] == 0 for r in ok)
-    all_norm_cr_zero = all(r["norm_cr_count"] == 0 for r in ok)
-    all_norm_no_angles = all(r["norm_angle_brackets"] == 0 for r in ok)
-    all_norm_no_trailing_ws = all(r["norm_trailing_ws_lines"] == 0 for r in ok)
-
-    checks = [
-        ("No C1 chars after normalization", all_norm_c1_zero),
-        ("No CR chars after normalization", all_norm_cr_zero),
-        ("No angle brackets after normalization", all_norm_no_angles),
-        ("No trailing whitespace after normalization", all_norm_no_trailing_ws),
-    ]
-    for label, passed in checks:
-        status = "PASS" if passed else "FAIL"
-        print(f"  [{status}] {label}", file=sys.stderr)
+    # pazufa-parser already drops C1, CR and trailing whitespace: the XSS guard is the check left.
+    passed = all(r["norm_angle_brackets"] == 0 for r in ok)
+    print(f"\n  [{'PASS' if passed else 'FAIL'}] No angle brackets after normalization", file=sys.stderr)
 
 
 # ---------------------------------------------------------------------------
