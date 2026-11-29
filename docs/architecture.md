@@ -241,7 +241,7 @@ classDiagram
     class PdfText {
         <<module>>
         +download_pdf(session, url) Path
-        +parse_pdf(pdf, page_hint) PdfDocument
+        +parse_pdf(pdf, page_hint, url) PdfDocument
         +extract_pdf_text(pdf_path) str
         +normalize_volltext(text) str
     }
@@ -339,7 +339,7 @@ sequenceDiagram
         opt LLM enabled
             BVS->>BDK: enrich_dokument(session, llm, dok)
             BDK->>BDK: download_pdf(url)
-            BDK->>BDK: parse_pdf(pdf_path, page_hint)
+            BDK->>BDK: parse_pdf(pdf_path, page_hint, url)
             BDK->>BDK: extract_semantics(llm, text, doktyp)
             BDK-->>BVS: enriched Dokument
         end
