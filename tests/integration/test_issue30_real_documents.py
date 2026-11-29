@@ -7,8 +7,7 @@ semantic defects in the summaries of Vorgang V-215974 on staging:
    two-column PARLIS PDF of Drucksache 17/1000 (Staatshaushaltsgesetz 2022)
    hyphenates ``Richterinnen`` at a line end (``Richte-rinnen``); kreuzberg
    kept the inline hyphen, so the broken word reached the LLM and was echoed
-   into the summary. pazufa-parser joins the break itself (issue #218), and the
-   issue-20 hyphen-rejoin pass stays as a safety net. The test below downloads the
+   into the summary. pazufa-parser joins the break itself (issue #218). The test below downloads the
    real PDF and verifies the current pipeline produces a clean ``Richterinnen`` — no
    LLM required, so it runs on network access alone.
 

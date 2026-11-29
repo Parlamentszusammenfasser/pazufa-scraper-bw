@@ -1491,21 +1491,8 @@ class TestNormalizeVolltext:
             pytest.param("Deﬁnition eines Begriffs", "Definition eines Begriffs", id="nfkc"),
             pytest.param("Ein \ufffd Text mit \ufffd Zeichen", "Ein Text mit Zeichen", id="replacement-char"),
             pytest.param("ausgezeich\ufffdnet", "ausgezeichnet", id="replacement-char-joins-word"),
-            # Line-break hyphenation (issue #20): kreuzberg keeps the hyphen of a joined break.
-            pytest.param("auf 16 Jahre abzu-senken. Damit", "auf 16 Jahre abzusenken. Damit", id="issue20-inline"),
-            pytest.param("auf 16 Jahre abzu-\nsenken.", "auf 16 Jahre abzusenken.", id="issue20-across-newline"),
-            pytest.param("die \u00c4n-derung", "die \u00c4nderung", id="issue20-umlaut"),
-            # Genuine compounds continue uppercase and stay intact.
-            pytest.param("das Land Baden-W\u00fcrttemberg", "das Land Baden-W\u00fcrttemberg", id="compound"),
-            pytest.param("per E-Mail", "per E-Mail", id="hyphen-before-uppercase"),
-            # Issue #30: real tokens from Drucksache 17/1000 ("Rich terinnen" in the V-215974 summary).
-            pytest.param(
-                "planm\u00e4\u00dfigen Beamtinnen und Beamten oder Richte-rinnen und Richtern",
-                "planm\u00e4\u00dfigen Beamtinnen und Beamten oder Richterinnen und Richtern",
-                id="issue30-richterinnen",
-            ),
-            pytest.param("und Beam-ten sowie", "und Beamten sowie", id="issue30-beamten"),
-            pytest.param("im Ein-gangsamt oder", "im Eingangsamt oder", id="issue30-eingangsamt"),
+            # pazufa-parser joins line-break hyphens itself: what is left is a real compound (PlPr 18/10).
+            pytest.param("die grün-schwarze Koalition", "die grün-schwarze Koalition", id="compound-kept"),
         ],
     )
     def test_normalizes(self, text, expected):
@@ -2171,14 +2158,13 @@ class TestIssue74AgendaPages:
 
     @pytest.mark.asyncio
     async def test_agenda_text_is_normalized_like_volltext(self):
-        """Same cleaning as the window: markup stripped, hyphen artefacts rejoined (issue #20)."""
+        """Same cleaning as the window: markup stripped, compounds kept."""
         doc = _protocol(range(31, 61), 256)
-        page_32 = _page(32, "SEITE-32 Kosten abzu-senken <script>x</script> " + doc.pages[1].text(), printed="288")
+        page_32 = _page(32, "SEITE-32 die grün-schwarze <script>x</script> " + doc.pages[1].text(), printed="288")
         doc = _doc([doc.pages[0], page_32, *doc.pages[2:]])
         _, [prompt] = await self._enrich(list(range(287, 292)), doc=doc)
 
-        assert "abzusenken" in prompt
-        assert "abzu-senken" not in prompt and "<script>" not in prompt
+        assert "grün-schwarze" in prompt and "<script>" not in prompt
 
     @pytest.mark.asyncio
     async def test_every_segment_is_kept(self):

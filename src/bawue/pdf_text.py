@@ -39,15 +39,6 @@ def loop_semaphore(slot: dict, limit: int) -> asyncio.Semaphore:
 # Text normalization
 # ---------------------------------------------------------------------------
 
-# Line-break hyphenation (issue #20). German words split across a line break
-# carry a hyphen ("abzu-senken", "Lebens-jahr"). Kreuzberg strips the newline
-# but keeps the hyphen, so the artefact survives as an *inline* hyphen that
-# corelib's "-\n" rejoin never sees. We remove the hyphen only when it sits
-# between two lowercase letters (an optional lone newline covers backends that
-# preserve the break). Genuine compound hyphens continue with an uppercase
-# letter ("Baden-Württemberg", "E-Mail") and are left untouched.
-_LINEBREAK_HYPHEN_RE = re.compile(r"(?<=[a-zäöüß])-\n?(?=[a-zäöüß])")
-
 
 def paragraph_quality_score(text: str) -> float:
     """Score a paragraph's text quality from 0.0 (garbled) to 1.0 (clean).
@@ -100,17 +91,11 @@ def normalize_volltext(text: str) -> str:
     Delegates the shared cleaning pipeline (NFKC, invisible/control-char,
     HTML-markup and HTML-entity stripping, garbled-paragraph removal, ``-\n`` line-break
     rejoining, guillemet XSS neutralization) to ``pazufa_corelib`` so the bulk
-    of the logic lives in one place. Two BaWue-specific passes are layered on
-    top of it:
-
-    1. A second garbled-paragraph filter using :func:`paragraph_quality_score`.
-       corelib gates its uppercase penalty behind a ≥4-word minimum, so a
-       broken-font paragraph that collapses to a single token after control-char
-       stripping (the ASCII-shift pattern in BW PDFs) slips through corelib's
-       scorer; the local scorer has no word-count gate and catches it.
-    2. Issue #20: kreuzberg joins a hyphenated line break but keeps the hyphen,
-       leaving an *inline* artefact (``abzu-senken``) that corelib's ``-\n``
-       rule never sees.
+    of the logic lives in one place. On top, a second garbled-paragraph filter using
+    :func:`paragraph_quality_score`: corelib gates its uppercase penalty behind a ≥4-word
+    minimum, so a broken-font paragraph that collapses to a single token after control-char
+    stripping (the ASCII-shift pattern in BW PDFs) slips through corelib's scorer; the local
+    scorer has no word-count gate and catches it.
 
     Applied after PDF text extraction, before LLM and API submission.
     """
@@ -119,12 +104,8 @@ def normalize_volltext(text: str) -> str:
 
     text = _core_normalize_volltext(text)
 
-    # Pass 1: drop garbled paragraphs corelib's word-gated scorer misses.
     paragraphs = text.split("\n\n")
-    text = "\n\n".join(p for p in paragraphs if paragraph_quality_score(p) >= 0.5)
-
-    # Pass 2 (issue #20): reassemble words the extractor left hyphenated.
-    return _LINEBREAK_HYPHEN_RE.sub("", text)
+    return "\n\n".join(p for p in paragraphs if paragraph_quality_score(p) >= 0.5)
 
 
 # ---------------------------------------------------------------------------
