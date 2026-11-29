@@ -186,7 +186,7 @@ async def download_pdf(session, url: str) -> Path:
 
 async def extract_pdf_text(pdf_path: Path) -> str:
     """The PDF's text via kreuzberg, without OCR: only for the Tagesordnung, whose speaking-time
-    column pazufa-parser still mixes into the item titles (issue #218, pdf-parser#8)."""
+    column pazufa-parser still mixes into the item titles (issue #233, pdf-parser#8)."""
     return (await extract_file(pdf_path)).content or ""
 
 
