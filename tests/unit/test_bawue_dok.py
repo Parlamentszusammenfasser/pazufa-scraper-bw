@@ -1491,7 +1491,7 @@ class TestNormalizeVolltext:
             pytest.param("Deﬁnition eines Begriffs", "Definition eines Begriffs", id="nfkc"),
             pytest.param("Ein \ufffd Text mit \ufffd Zeichen", "Ein Text mit Zeichen", id="replacement-char"),
             pytest.param("ausgezeich\ufffdnet", "ausgezeichnet", id="replacement-char-joins-word"),
-            # pazufa-parser joins line-break hyphens itself: what is left is a real compound (PlPr 18/10).
+            # pazufa-parser joins line-break hyphens itself: what is left is in the PDF, mostly compounds (PlPr 18/10).
             pytest.param("die grün-schwarze Koalition", "die grün-schwarze Koalition", id="compound-kept"),
         ],
     )
