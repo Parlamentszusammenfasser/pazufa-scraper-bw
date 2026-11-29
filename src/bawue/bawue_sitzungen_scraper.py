@@ -189,7 +189,7 @@ class BawueSitzungenScraper(SitzungsScraper):
                 logger.warning("Tagesordnung %s unreadable, no TOPs for %s: %s", url, datum, e)
                 continue
             tops = parse_tops(text)
-            if not tops:  # a scanned agenda: kreuzberg reads it without OCR (issue #218)
+            if not tops:  # a scanned agenda: kreuzberg reads it without OCR (until #233)
                 logger.warning("Tagesordnung %s: no TOPs read for %s", url, datum)
             agendas[datum.isoformat()] = (nummer, tops)
         return agendas
