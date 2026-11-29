@@ -199,10 +199,13 @@ _PARSE_OPTIONS = ParseOptions(ocr_engine=Ocr(max_parallel=_OCR_LIMIT), max_ocr_p
 _PARSE_SLOT: dict = {}
 
 
-async def _parse(pdf: Source, url: str, options: ParseOptions) -> PdfDocument:
+async def _parse(pdf: Source, options: ParseOptions) -> PdfDocument:
     # A parse holds a default-executor thread while it waits for OCR; unlimited, they starve DNS and downloads.
     async with loop_semaphore(_PARSE_SLOT, _OCR_LIMIT):
-        doc = await asyncio.to_thread(parse, pdf, options)
+        return await asyncio.to_thread(parse, pdf, options)
+
+
+def _logged(doc: PdfDocument, url: str) -> PdfDocument:
     for issue in doc.report.issues:  # the parser does not log: OCR failures, the OCR page limit, ...
         if issue.severity >= Severity.WARNING:
             # A failed OCR is final: no retry, the page stays without text (issue #218).
@@ -214,23 +217,24 @@ async def _parse(pdf: Source, url: str, options: ParseOptions) -> PdfDocument:
 async def parse_pdf(pdf: Source, page_hint: int | None = None, *, url: str) -> PdfDocument:
     """The parsed PDF (a path or its bytes); with a ``#page=N`` hint only its window of _WINDOW_PAGES pages.
 
-    *url* names the PDF in the log: a parser error is the only record of a page lost to OCR.
+    *url* names the PDF in the log: a parser error is the only record of a page lost to OCR. Only the
+    returned parse is logged, so a window that falls back reports nothing twice.
 
     A window with fewer than MIN_TEXT_LENGTH chars (a blank anchor page, or one past the
     end) falls back to the whole document (DD-038, issue #50).
     """
     if page_hint:  # #page=0 is no page: ParseOptions(first_page=0) raises
         window = await _parse(
-            pdf, url, replace(_PARSE_OPTIONS, first_page=page_hint, last_page=page_hint + _WINDOW_PAGES - 1)
+            pdf, replace(_PARSE_OPTIONS, first_page=page_hint, last_page=page_hint + _WINDOW_PAGES - 1)
         )
         if len(window.text().strip()) >= MIN_TEXT_LENGTH:
-            return window
+            return _logged(window, url)
         logger.info(
             "Page-hint window (page %d) yielded <%d usable chars, falling back to full text",
             page_hint,
             MIN_TEXT_LENGTH,
         )
-    return await _parse(pdf, url, _PARSE_OPTIONS)
+    return _logged(await _parse(pdf, _PARSE_OPTIONS), url)
 
 
 async def read_pdf(session, url: str) -> str:

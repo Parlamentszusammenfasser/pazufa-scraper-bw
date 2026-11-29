@@ -1733,12 +1733,12 @@ class TestPageHintExtraction:
         assert parse.call_args_list[1].args[1].first_page is None
 
     @pytest.mark.asyncio
-    async def test_issue217_parser_warnings_are_logged(self, caplog):
-        """The parser records problems instead of logging them; an anchor past the end is one."""
+    async def test_issue218_a_discarded_window_is_not_logged(self, caplog):
+        """Only the parse that is returned is logged: an anchor past the end falls back to the whole PDF."""
         with caplog.at_level(logging.WARNING, logger="bawue.pdf_text"):
             await parse_pdf(PDF_FIXTURES / "18_0010_S286-296.pdf", 12, url="18_0010.pdf")
 
-        assert "page_range_empty" in caplog.text
+        assert "page_range_empty" not in caplog.text
 
     @pytest.mark.asyncio
     async def test_issue218_failed_ocr_is_logged_as_error(self, caplog):
