@@ -784,14 +784,14 @@ files = [
 
 [[package]]
 name = "filelock"
-version = "4.2.10"
+version = "4.6.1"
 description = "A platform independent file lock."
 optional = false
 python-versions = ">=3.11"
 groups = ["main"]
 files = [
-    {file = "filelock-4.2.10-py3-none-any.whl", hash = "sha256:9479aaeb4db20b5a53e3da28493edd24720b66b8a0b84030aa56ccdf243d6857"},
-    {file = "filelock-4.2.10.tar.gz", hash = "sha256:fcc3c0cb8bfe7f4b3bb0e231c04b15dbad068cb3c2515f343d8fde4dce93bd5d"},
+    {file = "filelock-4.6.1-py3-none-any.whl", hash = "sha256:0f1ee9110f1af1516e3261b747b6b0e37329f441130399837c305e1d1344a091"},
+    {file = "filelock-4.6.1.tar.gz", hash = "sha256:b72b07931ad7e6033dd8c056d539727a97ada691de0b78cdc4c6cdc917fcc5c0"},
 ]
 
 [[package]]
@@ -2220,7 +2220,7 @@ files = [
 
 [[package]]
 name = "pazufa-corelib"
-version = "0.3.4"
+version = "0.3.5"
 description = "Core library for collecting parliamentary data"
 optional = false
 python-versions = ">=3.12,<3.15"
@@ -2241,8 +2241,8 @@ w3lib = "^2.4.1"
 [package.source]
 type = "git"
 url = "https://codeberg.org/PaZuFa/pazufa-scraper-core.git"
-reference = "v0.3.4"
-resolved_reference = "3a4b9c85b67ccb12da7563398fbdf7a2847b729e"
+reference = "v0.3.5"
+resolved_reference = "8cf94b0fbf502bd21cacea8ef97a325533351090"
 
 [[package]]
 name = "pazufa-metrics-client"
@@ -4054,4 +4054,4 @@ type = ["pytest-mypy (>=1.0.1) ; platform_python_implementation != \"PyPy\""]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.14,<3.15"
-content-hash = "0d6a78484d30e255f1e314d6023ac0af869ae9f48fbaed671f5231bf44658229"
+content-hash = "26f24e4ef9cb1c33418e4688c46ddd46d19d92cb6161f9740ac1792b73b42f15"
