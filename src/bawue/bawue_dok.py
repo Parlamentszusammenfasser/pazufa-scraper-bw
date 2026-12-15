@@ -430,7 +430,7 @@ async def llm_json(llm: LLMConnector, model: str, messages: list[dict]) -> dict:
         )
     # Bypasses LLMConnector.extract, which counts tokens for the metrics (DD-082).
     # shortcut: private corelib API, switch once corelib makes it public.
-    llm._count_usage(getattr(response, "usage", None))
+    llm._count_response(response)
     return _parse_llm_response(response.choices[0].message.content)
 
 
