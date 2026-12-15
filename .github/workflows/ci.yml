@@ -163,7 +163,8 @@ jobs:
           VERSION=$(git tag --points-at HEAD | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' | sort -V | tail -1 || true)
           echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
-  # Multi-arch Docker publish. Runs on every push (not PRs). Tags (via
+  # Multi-arch Docker publish. Runs on every push (not PRs), except Dependabot's:
+  # its runs only see Dependabot secrets, so Docker Hub login fails. Tags (via
   # docker/metadata-action):
   #   any branch push → <branch>  sha-<short>   (e.g. main, my-feature)
   #   main push that cut a release, or a manual x.y.z tag push
@@ -176,6 +177,7 @@ jobs:
     if: >-
       always() &&
       github.event_name == 'push' &&
+      github.actor != 'dependabot[bot]' &&
       needs.ruff-lint.result == 'success' &&
       needs.ruff-format.result == 'success' &&
       needs.pytest.result == 'success' &&
