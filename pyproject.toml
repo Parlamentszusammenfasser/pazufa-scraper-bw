@@ -26,10 +26,10 @@ pazufa-pdf-parser = {git = "https://github.com/Parlamentszusammenfasser/pdf-pars
 lxml = ">=6.2.1"
 requests = "^2.32"
 toml = ">=0.10"
-icalendar = ">=7.3.2"
+icalendar = ">=7.3.3"
 certifi = ">=2026.11.20"
 python-json-logger = "^4.2"
-litellm = ">=1.112.2"
+litellm = ">=1.113.4"
 json-repair = "^0.64"
 
 [tool.poetry.group.dev.dependencies]
