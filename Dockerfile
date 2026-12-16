@@ -1,16 +1,10 @@
 # ---- Builder stage ----
 FROM python:3.14.11-slim@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e AS builder
 
-# build-essential provides cc/gcc as a fallback for native deps that ship no
-# wheel for this Python version (currently none do).
+# Only git (for the git-pinned deps): every dependency ships a wheel, so no
+# compiler is needed. Add build-essential back if one ever stops doing so.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
-        build-essential \
-        libffi-dev \
-        git \
-        tesseract-ocr \
-        tesseract-ocr-deu \
-        poppler-utils \
+    && apt-get install -y --no-install-recommends git \
     && rm -rf /var/lib/apt/lists/*
 
 RUN pip install --no-cache-dir poetry==2.3.2
@@ -32,7 +26,6 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends \
         tesseract-ocr \
         tesseract-ocr-deu \
-        poppler-utils \
     && rm -rf /var/lib/apt/lists/* \
     && groupadd --gid 1000 app \
     && useradd --uid 1000 --gid app --create-home app
