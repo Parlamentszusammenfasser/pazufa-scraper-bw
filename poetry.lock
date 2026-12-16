@@ -2256,7 +2256,7 @@ resolved_reference = "781701a3ace4cce95179c7929b1307d642846b97"
 
 [[package]]
 name = "pazufa-pdf-parser"
-version = "0.10.3"
+version = "0.10.4"
 description = "Robust extraction of sanitized text and layout from PDF documents (letters, legal and parliamentary documents)"
 optional = false
 python-versions = ">=3.12"
@@ -2271,8 +2271,8 @@ pypdfium2 = ">=5.14.0"
 [package.source]
 type = "git"
 url = "https://github.com/Parlamentszusammenfasser/pdf-parser.git"
-reference = "0.10.3"
-resolved_reference = "73f7fd15d483b48f133ecafa9dcd58e5161852bd"
+reference = "0.10.4"
+resolved_reference = "f55365c9b36d2f77b28add0c001bbb0caae65d2d"
 
 [[package]]
 name = "pillow"
@@ -4042,4 +4042,4 @@ type = ["pytest-mypy (>=1.0.1) ; platform_python_implementation != \"PyPy\""]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.14,<3.15"
-content-hash = "b8ccdb97661eb068853f65f2a609c0173b0f95a4d6e769286b2e766a6cd7c44e"
+content-hash = "fe97b5bb0e09ac2f2dffa7609371c8edc10a44cf219312b3cda060b730c514c6"
