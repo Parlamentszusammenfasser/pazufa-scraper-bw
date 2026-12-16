@@ -257,6 +257,7 @@ jobs:
       - name: Open PR
         uses: peter-evans/create-pull-request@3ffccacd46053766916f087ce41d627c0b8cf2d1 # v8.1.3
         with:
+          sign-commits: true  # main requires signed commits
           commit-message: "chore: bump docker-compose image to ${{ needs.release.outputs.version }}"
           branch: chore/bump-compose-image-${{ needs.release.outputs.version }}
           delete-branch: true
