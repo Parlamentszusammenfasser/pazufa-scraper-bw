@@ -565,8 +565,7 @@ class TestIssue66Tops:
 
         tops = sitzungen[0].tops
         assert [t.nummer for t in tops] == [1, 2, 3, 4, 5, 6, 7, 8]
-        # The real extraction runs: macOS keeps a space after the slash, Linux does not.
-        assert tops[1].titel.replace("/ ", "/") == "Aktuelle Debatte/vorgezogene Initiative"
+        assert tops[1].titel == "Aktuelle Debatte/vorgezogene Initiative"
         # The feed's bare "Plenarsitzung:" has no number; the agenda's file name has (DD-064).
         assert sitzungen[0].nummer == 14
         assert "No session number" not in caplog.text
@@ -612,9 +611,9 @@ class TestIssue66Tops:
 
     @pytest.mark.asyncio
     async def test_issue218_agenda_without_text_is_logged(self, caplog):
-        """A scanned agenda gives no TOPs: kreuzberg reads it without OCR, so the log must say so."""
+        """An agenda without text, its page lost to OCR, gives no TOPs, so the log must say so."""
         with (
-            patch("bawue.bawue_sitzungen_scraper.extract_pdf_text", AsyncMock(return_value="")),
+            patch("bawue.bawue_sitzungen_scraper.read_pdf", AsyncMock(return_value="")),
             caplog.at_level(logging.WARNING, logger="bawue.bawue_sitzungen_scraper"),
         ):
             _scraper, sitzungen = await self._extract(_site())

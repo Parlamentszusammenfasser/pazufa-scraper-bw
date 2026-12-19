@@ -24,10 +24,8 @@ _ITEM_START_RE = re.compile(rf"^\s*(\d{{1,3}})\.(?!\s*(?:{_MONATE})\b)(?:\s+(.*)
 _DRUCKSACHE_RE = re.compile(r"Drucksache\s+(\d+/\d+)")
 # A reading of a Gesetzentwurf: only these have a Vorgang (DD-070).
 _GESETZENTWURF_TOP_RE = re.compile(r"(?:Erste|Zweite|Dritte) Beratung (?:des|der) Gesetzentw")
-_DRUCKSACHE_LINE_RE = re.compile(r"[–-]\s*Drucksache\b")  # noqa: RUF001 - the agenda uses an en dash
-# kreuzberg joins a line break but keeps its hyphen ("Untersuchungsaus-schusses", issue #20).
-# shortcut: also joins real compounds ("baden-württembergischen"), until pazufa-parser reads the agenda (#233).
-_LINEBREAK_HYPHEN_RE = re.compile(r"(?<=[a-zäöüß])-(?=[a-zäöüß])")
+# The agenda uses an en dash; pazufa-parser puts the dashed "Drucksache" at the end of the title's last line (#233).
+_DRUCKSACHE_LINE_RE = re.compile(r"(?:^|\s)[–-]\s*Drucksache\b")  # noqa: RUF001
 
 
 @dataclass(frozen=True)
@@ -55,9 +53,8 @@ def parse_tops(text: str) -> list[ParsedTop]:
 
     An item starts at a line "N." or "N. <text>" with N the next expected number and no
     month name after it, so a wrapped date like "2. Mai 2020" never starts one. The title runs from the item
-    start to its first "Drucksache" line, else it is the first line: what follows are
-    notes and the speaking-time column, and only macOS extraction separates them by a
-    blank line.
+    start to its first line with a dashed "Drucksache", else it is the first line: what follows are
+    notes and the speaking-time column.
     """
     items: list[list[str]] = []
     for line in text.splitlines():
@@ -71,8 +68,8 @@ def parse_tops(text: str) -> list[ParsedTop]:
     for nummer, lines in enumerate(items, start=1):
         block = "\n".join(lines)
         content = [line.strip() for line in lines if line.strip()]
-        end = next((i for i, line in enumerate(content) if _DRUCKSACHE_LINE_RE.match(line)), 0)
-        titel = _LINEBREAK_HYPHEN_RE.sub("", normalize_volltext(" ".join(content[: end + 1])))
+        end = next((i for i, line in enumerate(content) if _DRUCKSACHE_LINE_RE.search(line)), 0)
+        titel = normalize_volltext(" ".join(content[: end + 1]))
         drucksachen = tuple(dict.fromkeys(_DRUCKSACHE_RE.findall(block))) if _GESETZENTWURF_TOP_RE.match(titel) else ()
         tops.append(ParsedTop(nummer, titel, drucksachen))
     return tops

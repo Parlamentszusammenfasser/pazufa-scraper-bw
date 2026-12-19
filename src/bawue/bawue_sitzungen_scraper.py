@@ -21,7 +21,7 @@ from bawue.cache import BETEILIGUNGSFRISTEN_KEY, RedisUnavailableError, drucksac
 from bawue.config import BawueConfig
 from bawue.ics_parser import ParsedEvent, group_events_by_date, parse_ics_feed
 from bawue.observability import record_entities
-from bawue.pdf_text import download_pdf, extract_pdf_text
+from bawue.pdf_text import read_pdf
 from bawue.pipeline import SitzungsScraper
 from bawue.rate_limiter import create_upload_limiter
 from bawue.run_report import FailedItem, api_exception_reason, format_duration, format_failed_section
@@ -180,16 +180,12 @@ class BawueSitzungenScraper(SitzungsScraper):
                 logger.info("Tagesordnung %s has no Plenarsitzung in the ICS feed, skipped", url)
                 continue
             try:
-                pdf_path = await download_pdf(self.session, url)
-                try:
-                    text = await extract_pdf_text(pdf_path)
-                finally:
-                    pdf_path.unlink(missing_ok=True)
+                text = await read_pdf(self.session, url)
             except Exception as e:
                 logger.warning("Tagesordnung %s unreadable, no TOPs for %s: %s", url, datum, e)
                 continue
             tops = parse_tops(text)
-            if not tops:  # a scanned agenda: kreuzberg reads it without OCR (until #233)
+            if not tops:  # a page lost to OCR (issue #218) or a changed layout
                 logger.warning("Tagesordnung %s: no TOPs read for %s", url, datum)
             agendas[datum.isoformat()] = (nummer, tops)
         return agendas

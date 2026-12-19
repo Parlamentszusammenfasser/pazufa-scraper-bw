@@ -1,29 +1,31 @@
 """Tests for the Tagesordnung (Plenum agenda) parser (GitHub issue #66, DD-070).
 
-Fixture: the agenda of the 14th Plenarsitzung on 21.10.2026 as published on
-https://www.landtag-bw.de/de/aktuelles/tagesordnungen (Stand 16.10.2026), text as
-extracted by ``pdf_text.extract_pdf_text`` (kreuzberg 4.10.3). The extraction differs by
-platform: on Linux (CI, Docker) it has no blank lines between paragraphs, on macOS it has.
-The PDF itself is read as the scraper reads it, on the platform the tests run on.
+Fixtures: agenda PDFs as published on https://www.landtag-bw.de/de/aktuelles/tagesordnungen,
+read as ``read_pdf`` reads them (pazufa-parser, normalized): the 14th Plenarsitzung on 21.10.2026
+(Stand 16.10.2026), and of WP 17 the 100th and 135th.
 """
 
 import asyncio
 from datetime import date
+from functools import cache
 from pathlib import Path
 
 import pytest
 
-from bawue.pdf_text import extract_pdf_text
+from bawue.pdf_text import normalize_volltext, parse_pdf
 from bawue.tagesordnung import ParsedTop, agenda_links, parse_tops
 
 FIXTURES = Path(__file__).parent.parent / "fixtures" / "tagesordnung"
 
 
-@pytest.fixture(params=["linux", "macos", "pdf"])
-def agenda(request) -> str:
-    if request.param == "pdf":
-        return asyncio.run(extract_pdf_text(FIXTURES / "2026-10-21_14_Plenarsitzung.pdf"))
-    return (FIXTURES / f"2026-10-21_14_Plenarsitzung.{request.param}.txt").read_text()
+@cache
+def _text(name: str) -> str:
+    return normalize_volltext(asyncio.run(parse_pdf(FIXTURES / name, url=name)).text())
+
+
+@pytest.fixture
+def agenda() -> str:
+    return _text("2026-10-21_14_Plenarsitzung.pdf")
 
 
 PDF_PATH = "/resource/blob/656162/f6ca3d092305e2f3a4a53e8a5d22619c/2026-10-21_14_Plenarsitzung.pdf"
@@ -54,8 +56,7 @@ class TestParseTopsIssue66:
             "Organisation sowie Haushalts- und Wirtschaftsführung des Landesmedienzentrums "
             "Baden-Württemberg (LMZ) („UsA Landesmedienzentrum“) – Drucksache 18/672"  # noqa: RUF001
         )
-        # macOS: "Debatte/ vorgezogene"
-        assert tops[1].titel.replace("/ ", "/") == "Aktuelle Debatte/vorgezogene Initiative"
+        assert tops[1].titel == "Aktuelle Debatte/vorgezogene Initiative"
         # Not the speaking times of the second column.
         assert all("Min." not in t.titel for t in tops)
         assert tops[4].titel.endswith("– Drucksache 18/369")  # noqa: RUF001
@@ -84,6 +85,42 @@ class TestParseTopsIssue66:
 
     def test_no_items(self):
         assert parse_tops("Zur Zeit liegen keine Tagesordnungen vor") == []
+
+
+class TestParseTopsIssue233:
+    def test_compound_drucksache_does_not_end_the_titel(self):
+        text = "1. Antrag zur Bundestags-Drucksache 20/1\n– Ländlicher Raum\n– Drucksache 18/5\nAussprache:\n"  # noqa: RUF001
+        titel = "Antrag zur Bundestags-Drucksache 20/1 – Ländlicher Raum – Drucksache 18/5"  # noqa: RUF001
+        assert parse_tops(text)[0].titel == titel
+
+    @pytest.mark.parametrize(
+        "pdf,nummer,titel",
+        [
+            (
+                "2024-07-10_100_Plenarsitzung.pdf",
+                3,
+                "Antrag der Fraktion GRÜNE, der Fraktion der CDU, der Fraktion der SPD und der Fraktion der FDP/DVP "
+                "und Stellungnahme des Ministeriums für Kultus, Jugend und Sport – "  # noqa: RUF001
+                "Israelisch-baden-württembergische Zusammenarbeit auf Jugendebene",
+            ),
+            (
+                "2025-11-13_135_Plenarsitzung.pdf",
+                22,
+                "Beschlussempfehlung und Bericht des Ausschusses für Kultus, Jugend und Sport zu der Mitteilung "
+                "der Landesregierung vom 26. September 2025",
+            ),
+        ],
+        ids=["compound-keeps-its-hyphen", "title-without-drucksache-whole"],
+    )
+    def test_titel_as_the_parser_reads_it(self, pdf, nummer, titel):
+        """The parser joins a line-break hyphen itself and a paragraph into one line (kreuzberg cut both)."""
+        assert parse_tops(_text(pdf))[nummer - 1].titel == titel
+
+    def test_items_atop_a_page_are_kept(self):
+        """WP 17/135 starts pp. 4-7 with items 16, 19, 23, 26 in the same wording, no running header."""
+        tops = parse_tops(_text("2025-11-13_135_Plenarsitzung.pdf"))
+        assert [t.nummer for t in tops] == list(range(1, 30))
+        assert tops[8].drucksachen == ("17/9703",)
 
 
 class TestReviewPr124:
