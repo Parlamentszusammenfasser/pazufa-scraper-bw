@@ -13,7 +13,6 @@ from urllib.parse import urlparse
 
 import aiohttp
 import certifi
-from kreuzberg import extract_file
 from pazufa_corelib.normalization import normalize_volltext as _core_normalize_volltext
 from pazufa_pdf_parser import Ocr, ParseOptions, PdfDocument, Severity, Source, parse
 
@@ -184,12 +183,6 @@ async def download_pdf(session, url: str) -> Path:
     return Path(tmp.name)
 
 
-async def extract_pdf_text(pdf_path: Path) -> str:
-    """The PDF's text via kreuzberg, without OCR: only for the Tagesordnung, whose speaking-time
-    column pazufa-parser still mixes into the item titles (issue #233, pdf-parser#8)."""
-    return (await extract_file(pdf_path)).content or ""
-
-
 # OCR is the memory-heavy step. pazufa-parser OCRs page by page and only the pages that need it (DD-015);
 # one Ocr object caps the tesseract processes of all parse() calls in the process (issue #217).
 _OCR_LIMIT = 2
@@ -238,7 +231,7 @@ async def parse_pdf(pdf: Source, page_hint: int | None = None, *, url: str) -> P
 
 
 async def read_pdf(session, url: str) -> str:
-    """A PDF's normalized volltext, for Entwurf matching (DD-079)."""
+    """A PDF's normalized volltext, for Entwurf matching (DD-079) and the Tagesordnung (DD-070)."""
     pdf_path = await download_pdf(session, url)
     try:
         return normalize_volltext((await parse_pdf(pdf_path, url=url)).text())

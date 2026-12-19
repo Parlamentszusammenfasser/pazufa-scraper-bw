@@ -612,9 +612,9 @@ class TestIssue66Tops:
 
     @pytest.mark.asyncio
     async def test_issue218_agenda_without_text_is_logged(self, caplog):
-        """A scanned agenda gives no TOPs: kreuzberg reads it without OCR, so the log must say so."""
+        """An agenda without text, its page lost to OCR, gives no TOPs, so the log must say so."""
         with (
-            patch("bawue.bawue_sitzungen_scraper.extract_pdf_text", AsyncMock(return_value="")),
+            patch("bawue.bawue_sitzungen_scraper.read_pdf", AsyncMock(return_value="")),
             caplog.at_level(logging.WARNING, logger="bawue.bawue_sitzungen_scraper"),
         ):
             _scraper, sitzungen = await self._extract(_site())

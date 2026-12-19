@@ -47,6 +47,6 @@ package: install lint format test ## Build the Docker image
 	docker build -t bawue-scraper .
 
 clean: ## Remove .venv, __pycache__, .pytest_cache, locallogs, and MagicMock
-	rm -rf .venv __pycache__ .pytest_cache .kreuzberg locallogs MagicMock
+	rm -rf .venv __pycache__ .pytest_cache locallogs MagicMock
 	find . -type d -name __pycache__ -exec rm -rf {} +
 	find . -type d -name .pytest_cache -exec rm -rf {} +
