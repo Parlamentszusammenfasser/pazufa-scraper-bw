@@ -22,7 +22,6 @@ bruno/
 locallogs/
 .coverage
 vendor/
-/.kreuzberg/
 scripts/output/
 
 ## test artifacts
