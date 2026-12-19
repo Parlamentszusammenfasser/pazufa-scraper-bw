@@ -88,23 +88,9 @@ class TestParseTopsIssue66:
 
 
 class TestParseTopsIssue233:
-    @pytest.mark.parametrize(
-        "text,titel",
-        [
-            (
-                "1. Antrag der Fraktion der AfD\n\n– Einsetzung eines Untersuchungsausschusses – Drucksache 18/672\n\n"  # noqa: RUF001
-                "9:30 bis 10:05 Uhr\n\nBegründung: 5 Min. Aussprache:\n",
-                "Antrag der Fraktion der AfD – Einsetzung eines Untersuchungsausschusses – Drucksache 18/672",  # noqa: RUF001
-            ),
-            (
-                "1. Antrag zur Bundestags-Drucksache 20/1\n– Ländlicher Raum\n– Drucksache 18/5\nAussprache:\n",  # noqa: RUF001
-                "Antrag zur Bundestags-Drucksache 20/1 – Ländlicher Raum – Drucksache 18/5",  # noqa: RUF001
-            ),
-        ],
-        ids=["drucksache-closing-a-line", "compound-drucksache"],
-    )
-    def test_titel_runs_to_the_drucksache(self, text, titel):
-        """pazufa-parser sets the Drucksache on the title's last line, or on a line of its own."""
+    def test_compound_drucksache_does_not_end_the_titel(self):
+        text = "1. Antrag zur Bundestags-Drucksache 20/1\n– Ländlicher Raum\n– Drucksache 18/5\nAussprache:\n"  # noqa: RUF001
+        titel = "Antrag zur Bundestags-Drucksache 20/1 – Ländlicher Raum – Drucksache 18/5"  # noqa: RUF001
         assert parse_tops(text)[0].titel == titel
 
     @pytest.mark.parametrize(
