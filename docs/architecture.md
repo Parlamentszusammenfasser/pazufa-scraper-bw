@@ -139,7 +139,6 @@ Dashed arrows: the pre-parliamentary stages are optional.
 | `httpx`               | Transport for the PaZuFa API client                             | scraper-core  |
 | `pazufa-scraper-core` | API client + models (spec v0.2.7), `LLMConnector`, normalisation | Shared library |
 | `pazufa-pdf-parser`   | PDF text: page layout, furniture, OCR per page                  | BaWue scraper |
-| `kreuzberg`           | Tagesordnung text, until pazufa-parser reads it (#233)          | BaWue scraper |
 | `redis`               | Caching of processed Vorgänge/Dokumente (`bawue.cache`)         | BaWue scraper |
 | `litellm`             | LLM integration: token counting + LLM calls                     | BaWue + scraper-core |
 
@@ -242,7 +241,7 @@ classDiagram
         <<module>>
         +download_pdf(session, url) Path
         +parse_pdf(pdf, page_hint, url) PdfDocument
-        +extract_pdf_text(pdf_path) str
+        +read_pdf(session, url) str
         +normalize_volltext(text) str
     }
 

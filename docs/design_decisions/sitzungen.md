@@ -72,8 +72,8 @@ nächsten Upload des Vorgangs mehrdeutig macht (`AmbiguousMatch`, Issue #66).
 **Entscheidung:**
 1. Die Tagesordnung ergänzt die Plenarsitzung desselben Tages im selben `PUT`; fehlt die
    `nummer`, kommt sie aus dem Dateinamen.
-2. TOP-Titel: vom Punktbeginn bis zur ersten Zeile „– Drucksache …" (unter Linux und macOS
-   gleich).
+2. TOP-Titel: vom Punktbeginn bis zur ersten Zeile mit „– Drucksache …", sonst die erste
+   Zeile. Die Tagesordnung liest pazufa-parser wie jedes PDF (`read_pdf`, mit OCR, Issue #233).
 3. Dokumente nur für Lesungen eines Gesetzentwurfs, und nur mit einem bereits hochgeladenen
    Hash: Der Vorgänge-Scraper registriert nach jedem Upload `drucks-hash:<drucksnr>`. Fehlt er,
    fehlt das Dokument; der Tag wird im nächsten Lauf neu versucht.
@@ -87,9 +87,7 @@ langen Lauf).
 
 **Konsequenz:** Ohne LLM bleibt das Hash-Register leer, TOPs haben keine Dokumente.
 Ausschüsse bekommen keine TOPs. Ändert sich ein Termin, nachdem die Tagesordnung
-verschwunden ist, gehen seine TOPs verloren. Die Tagesordnung liest noch kreuzberg
-(`extract_pdf_text`, ohne OCR): pazufa-parser mischt die Redezeiten-Spalte in TOP-Titel
-(18/14, TOP 7; Issue #233).
+verschwunden ist, gehen seine TOPs verloren.
 
 <a id="dd-076"></a>
 ## DD-076: Beteiligungsfristen im Kalender

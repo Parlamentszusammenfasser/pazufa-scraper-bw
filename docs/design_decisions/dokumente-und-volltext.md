@@ -16,10 +16,10 @@ XSS-Prüfung des Backends aus (HTTP 400).
 
 **Entscheidung:** Drei Stufen:
 1. **Erkennen und OCR:** PDFs liest pazufa-parser (`parse_pdf`; Drucksachen seit Issue #217,
-   Gesetzblatt und Entwurf seit Issue #218): Er OCRt nur Seiten ohne brauchbare Textschicht
-   (Tesseract, `deu`), bei mehr als `MAX_OCR_PAGES` (500) solcher Seiten keine, denn OCR-Zeit
-   wächst mit den Seiten (Issue #182). Kaputten Text, den OCR nicht ersetzt, verwirft er. Nur die
-   Tagesordnung liest noch kreuzberg, ohne OCR (DD-070).
+   Gesetzblatt und Entwurf seit Issue #218, Tagesordnung seit Issue #233): Er OCRt nur Seiten
+   ohne brauchbare Textschicht (Tesseract, `deu`), bei mehr als `MAX_OCR_PAGES` (500) solcher
+   Seiten keine, denn OCR-Zeit wächst mit den Seiten (Issue #182). Kaputten Text, den OCR nicht
+   ersetzt, verwirft er.
 2. **Absätze filtern:** `normalize_volltext()` verwirft Absätze mit schlechter Qualität
    (C1, Latin-Extended-B, vokallose lange Wörter, > 60 % Großbuchstaben).
 3. **Spitze Klammern** werden zu `‹`/`›`.
