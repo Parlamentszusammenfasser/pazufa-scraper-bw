@@ -654,18 +654,6 @@ files = [
 ]
 
 [[package]]
-name = "diskcache"
-version = "5.6.3"
-description = "Disk Cache -- Disk and file backed persistent cache."
-optional = false
-python-versions = ">=3"
-groups = ["main"]
-files = [
-    {file = "diskcache-5.6.3-py3-none-any.whl", hash = "sha256:5e31b2d5fbad117cc363ebaf6b689474db18a1f6438bc82358b024abd4c2ca19"},
-    {file = "diskcache-5.6.3.tar.gz", hash = "sha256:2c3a3fa2743d8535d832ec61c2054a1641f41775aa7c556758a109941e33e4fc"},
-]
-
-[[package]]
 name = "distro"
 version = "1.9.0"
 description = "Distro - an OS platform information API"
@@ -1306,54 +1294,59 @@ files = [
 
 [[package]]
 name = "instructor"
-version = "1.14.5"
-description = "structured outputs for llm"
+version = "1.18.0"
+description = "Extract, validate, and stream structured LLM outputs in Python with Pydantic."
 optional = false
-python-versions = "<4.0,>=3.9"
+python-versions = "<4.0,>=3.10"
 groups = ["main"]
 files = [
-    {file = "instructor-1.14.5-py3-none-any.whl", hash = "sha256:2a5a31222b008c0989be1cc001e33a237f49506e80ac5833f6d36d7690bae7b1"},
-    {file = "instructor-1.14.5.tar.gz", hash = "sha256:fcb6432867f2fe4a5986e8bf389dcc64ed2ad4039a12a2dff85464e51c2f171a"},
+    {file = "instructor-1.18.0-py3-none-any.whl", hash = "sha256:3e45e2ea7ab39b23655d22e80fe76140aa57898eff99779f0460a947ee305a29"},
+    {file = "instructor-1.18.0.tar.gz", hash = "sha256:6940682f49441e1d842132164ede9bec3bf5e03a7fbf6ecf15ac8322bf6cffa5"},
 ]
 
 [package.dependencies]
-aiohttp = ">=3.9.1,<4.0.0"
-diskcache = ">=5.6.3"
+aiohttp = ">=3.14.5,<4.0.0"
+click = ">=8.3.3"
 docstring-parser = ">=0.16,<1.0"
+httpx = ">=0.23.0,<1.0.0"
+idna = ">=3.15"
 jinja2 = ">=3.1.4,<4.0.0"
-jiter = ">=0.6.1,<0.12"
-litellm = {version = ">=1.35.31,<2.0.0", optional = true, markers = "extra == \"litellm\""}
-openai = ">=2.0.0,<3.0.0"
+jiter = ">=0.6.1,<0.19"
+openai = ">=2.0.0,<4.0.0"
 pydantic = ">=2.8.0,<3.0.0"
 pydantic-core = ">=2.18.0,<3.0.0"
-requests = ">=2.32.3,<3.0.0"
-rich = ">=13.7.0,<15.0.0"
+regex = ">=2023.0.0,<2027.0.0"
+requests = ">=2.34.2,<3.0.0"
+rich = ">=13.7.0,<16.0.0"
 tenacity = ">=8.2.3,<10.0.0"
+tqdm = ">=4.27.0,<5.0.0"
 typer = ">=0.9.0,<1.0.0"
+urllib3 = ">=2.8.0,<3.0.0"
 
 [package.extras]
-anthropic = ["anthropic (==0.71.0)", "xmltodict (>=0.13,<1.1)"]
-bedrock = ["boto3 (>=1.34.0,<2.0.0)"]
+anthropic = ["anthropic (==2.3.0)", "xmltodict (>=0.13,<1.1)"]
+bedrock = ["boto3 (>=1.42.42,<2.0.0)"]
 cerebras-cloud-sdk = ["cerebras-cloud-sdk (>=1.5.0,<2.0.0)"]
-cohere = ["cohere (>=5.1.8,<6.0.0)"]
-datasets = ["datasets (>=3.0.1,<5.0.0)"]
-dev = ["anthropic (==0.71.0)", "coverage (>=7.3.2,<8.0.0)", "jsonref (>=1.1.0,<2.0.0)", "pre-commit (>=4.2.0)", "pytest (>=8.3.3,<9.0.0)", "pytest-asyncio (>=0.24.0,<2.0.0)", "pytest-examples (>=0.0.15)", "pytest-xdist (>=3.8.0)", "python-dotenv (>=1.0.1)", "ty (>=0.0.1a23)", "xmltodict (>=0.13,<1.1)"]
-docs = ["mkdocs (>=1.6.1,<2.0.0)", "mkdocs-jupyter (>=0.24.6,<0.26.0)", "mkdocs-material (>=9.6.14)", "mkdocs-material-extensions (>=1.3.1)", "mkdocs-material[imaging] (>=9.5.9,<10.0.0)", "mkdocs-minify-plugin (>=0.8.0,<1.0.0)", "mkdocs-redirects (>=1.2.1,<2.0.0)", "mkdocs-rss-plugin (>=1.12.0,<2.0.0)", "mkdocstrings (>=0.27.1,<0.31.0)", "mkdocstrings-python (>=1.12.2,<2.0.0)", "pytest-examples (>=0.0.15)"]
-fireworks-ai = ["fireworks-ai (>=0.15.4,<1.0.0)"]
+cohere = ["cohere (>=5.1.8,<8.0.0)"]
+datasets = ["datasets (>=3.0.1,<6.0.0)"]
+dev = ["anthropic (==2.3.0)", "coverage (>=7.3.2,<8.0.0)", "jsonref (>=1.1.0,<2.0.0)", "pytest (>=8.3.3,<10.0.0)", "pytest-asyncio (>=0.24.0,<2.0.0)", "pytest-examples (>=0.0.15)", "pytest-xdist (>=3.8.0)", "python-dotenv (>=1.0.1)", "ty (==0.0.95)", "xmltodict (>=0.13,<1.1)"]
+diskcache = ["diskcache (>=5.6.3,<6.0.0)"]
+docs = ["mkdocs (>=1.6.1,<2.0.0)", "mkdocs-llmstxt (>=0.5.0,<0.6.0)", "mkdocs-material-extensions (>=1.3.1)", "mkdocs-material[imaging] (>=9.6.14,<10.0.0)", "mkdocs-minify-plugin (>=0.8.0,<1.0.0)", "mkdocs-redirects (>=1.2.1,<2.0.0)", "mkdocstrings (>=0.27.1,<1.1.0)", "mkdocstrings-python (>=1.12.2,<3.0.0)", "pytest-examples (>=0.0.15)"]
+fireworks-ai = ["fireworks-ai (>=0.15.4,<2.0.0)"]
 google-genai = ["google-genai (>=1.5.0)", "jsonref (>=1.1.0,<2.0.0)"]
 graphviz = ["graphviz (>=0.20.3,<1.0.0)"]
-groq = ["groq (>=0.4.2,<0.34.0)"]
-litellm = ["litellm (>=1.35.31,<2.0.0)"]
-mistral = ["mistralai (>=1.5.1,<2.0.0)"]
-perplexity = ["openai (>=2.0.0,<3.0.0)"]
+groq = ["groq (>=0.4.2,<1.8.0)"]
+litellm = ["litellm (>=1.102.4,<=1.106.6)"]
+mistral = ["mistralai (>=1.5.1,<4.0.0)"]
+perplexity = ["openai (>=2.0.0,<4.0.0)"]
 phonenumbers = ["phonenumbers (>=8.13.33,<10.0.0)"]
 pydub = ["pydub (>=0.25.1,<1.0.0)"]
 sqlmodel = ["sqlmodel (>=0.0.22,<1.0.0)"]
-test-docs = ["diskcache (>=5.6.3,<6.0.0)", "fastapi (>=0.109.2,<0.121.0)", "litellm (>=1.35.31,<2.0.0)", "mistralai (>=1.5.1,<2.0.0)", "pandas (>=2.2.0,<3.0.0)", "pydantic-extra-types (>=2.6.0,<3.0.0)", "redis (>=5.0.1,<8.0.0)", "tabulate (>=0.9.0,<1.0.0)"]
-trafilatura = ["trafilatura (>=1.12.2,<3.0.0)"]
-vertexai = ["google-cloud-aiplatform (>=1.53.0,<2.0.0)", "jsonref (>=1.1.0,<2.0.0)"]
-writer = ["writer-sdk (>=2.2.0,<3.0.0)"]
-xai = ["python-dotenv (>=1.0.0)", "xai-sdk (>=0.2.0) ; python_version >= \"3.10\""]
+test-docs = ["diskcache (>=5.6.3,<6.0.0)", "fastapi (>=0.109.2,<0.163.0)", "litellm (>=1.102.4,<=1.106.6)", "mistralai (>=1.5.1,<4.0.0)", "pandas (>=2.2.0,<3.0.0)", "pydantic-extra-types (>=2.6.0,<3.0.0)", "redis (>=5.0.1,<9.0.0)", "tabulate (>=0.9.0,<1.0.0)"]
+trafilatura = ["trafilatura (>=2.3.1,<3.0.0)"]
+vertexai = ["google-cloud-aiplatform (>=1.53.0,<3.0.0)", "jsonref (>=1.1.0,<2.0.0)"]
+writer = ["writer-sdk (>=2.2.0,<4.0.0)"]
+xai = ["xai-sdk (>=0.2.0)"]
 
 [[package]]
 name = "jinja2"
@@ -2266,16 +2259,18 @@ files = [
 
 [[package]]
 name = "pazufa-corelib"
-version = "0.3.6"
+version = "0.3.7"
 description = "Core library for collecting parliamentary data"
 optional = false
-python-versions = ">=3.12,<3.15"
+python-versions = ">=3.12,<3.16"
 groups = ["main"]
 files = []
 develop = false
 
 [package.dependencies]
-instructor = {version = "^1.14.0", extras = ["litellm"]}
+attrs = ">=22.2.0"
+httpx = ">=0.23.1"
+instructor = "^1.18.0"
 litellm = "^1.96.2"
 numpy = "^2.4.4"
 pydantic = "^2.13"
@@ -2287,8 +2282,8 @@ w3lib = "^2.4.1"
 [package.source]
 type = "git"
 url = "https://codeberg.org/PaZuFa/pazufa-scraper-core.git"
-reference = "v0.3.6"
-resolved_reference = "148d86b915f8590699e4ce70804f425738b6a3c0"
+reference = "v0.3.7"
+resolved_reference = "e8efb02fc2c2099ed672858f0759f02a6f525e78"
 
 [[package]]
 name = "pazufa-metrics-client"
@@ -4119,4 +4114,4 @@ type = ["pytest-mypy (>=1.0.1) ; platform_python_implementation != \"PyPy\""]
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.14,<3.15"
-content-hash = "4b62b93ea72c4e8ef403f1525a69a04423c0b87149f1b90f61dccb440fcb5db1"
+content-hash = "4c7d7c1444b9d5993ebfd090ad939ec8fc9c26d058be551fe4681f40c6cda5bd"
