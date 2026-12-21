@@ -126,8 +126,6 @@ class Scraper(ABC):
             key = await self.make_cache_key(item)
             try:
                 cached = await self.get_cached_result(key)
-                if cached is None:
-                    misses[self._miss_state(key)] += 1
             except RedisUnavailableError:
                 # Unknown whether it is current: building it may redo a whole upload (DD-073).
                 cache_errors += 1
@@ -137,6 +135,7 @@ class Scraper(ABC):
                 skipped_count += 1
                 continue
 
+            misses[self._miss_state(key)] += 1
             tasks.append(self.helper_extract_send_item(item, semaphore))
             tried.append(key)
             processed_count += 1
@@ -182,7 +181,10 @@ class Scraper(ABC):
         """
         cache = self.config.cache
         # The cache entry covers items uploaded before `tried:` existed.
-        tried = cache.get_raw(f"tried:{item_key}") or cache.get_raw(f"{self.cache_prefix}{item_key}")
+        try:
+            tried = cache.get_raw(f"tried:{item_key}") or cache.get_raw(f"{self.cache_prefix}{item_key}")
+        except RedisUnavailableError:
+            return "new"  # a guess, but no reason to skip the item
         current = self._fingerprints.get(item_key)
         if tried is None:
             return "new"

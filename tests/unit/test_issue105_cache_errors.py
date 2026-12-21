@@ -25,6 +25,25 @@ async def test_lookup_error_skips_the_item_and_counts_it():
     scraper.helper_extract_send_item.assert_awaited_once()
 
 
+@pytest.mark.asyncio
+async def test_error_on_the_metrics_only_lookup_still_builds_the_item():
+    """`tried:` only tells new from retried (DD-082), so it must not cost an upload."""
+
+    def _get_raw(key, *_):
+        if key.startswith("tried:"):
+            raise RedisUnavailableError("redis down")
+
+    scraper = make_scraper(BawueVorgaengeScraper)
+    scraper.config = MagicMock(max_concurrency=1, linearize=True)
+    scraper.config.cache.get_raw.side_effect = _get_raw
+    scraper.helper_extract_send_item = AsyncMock(return_value=None)
+
+    await scraper.process_items({"V-1"})
+
+    scraper.helper_extract_send_item.assert_awaited_once()
+    assert (scraper.cache_errors, scraper.misses.total()) == (0, 1)
+
+
 @pytest.mark.parametrize(
     ("cache_errors", "expected"),
     [(3, ["  - V-1 | HTTP 500", "Cache errors: 3 (skipped, retried next run)"]), (0, ["  - V-1 | HTTP 500"])],
