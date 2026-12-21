@@ -4,6 +4,7 @@ import datetime
 import hashlib
 import json
 import logging
+from collections import Counter
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 from uuid import NAMESPACE_URL, uuid5
@@ -423,7 +424,7 @@ class TestIssue52RunReport:
         scraper = _make_scraper()
         scraper._total_dates = 50
         scraper.cached_count = 48
-        scraper.item_count = 2
+        scraper.misses = Counter(new=1, retried=1)
         scraper.config.section.return_value = {"mattermost-hook": "https://hook.example"}
 
         with (
@@ -434,7 +435,8 @@ class TestIssue52RunReport:
 
         post.assert_not_called()
         metrics = run_metrics(scraper)
-        assert metrics["entities_found|entity=session|state=new"] == 2
+        assert metrics["entities_found|entity=session|state=new"] == 1
+        assert metrics["entities_found|entity=session|state=retried"] == 1
         assert metrics["entities_found|entity=session|state=cached"] == 48
 
 

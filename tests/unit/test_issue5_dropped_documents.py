@@ -14,6 +14,7 @@ The fixture is the raw PARLIS search response shared with the issue #26 tests.
 
 import json
 import logging
+from collections import Counter
 from pathlib import Path
 from unittest.mock import MagicMock
 
@@ -76,8 +77,7 @@ class TestDroppedFundstellenSummary:
         lines = _print_vorgaenge_summary(
             17,
             {},
-            new_or_retried=0,
-            changed=0,
+            misses=Counter(),
             cached=0,
             published=0,
             skipped=0,
@@ -98,8 +98,7 @@ class TestDroppedFundstellenSummary:
         lines = _print_vorgaenge_summary(
             17,
             {},
-            new_or_retried=0,
-            changed=0,
+            misses=Counter(),
             cached=0,
             published=0,
             skipped=0,

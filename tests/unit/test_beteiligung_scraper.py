@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+from collections import Counter
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import ClassVar
@@ -628,7 +629,7 @@ class TestIssue52RunReport:
     async def test_found_includes_cached_processes(self):
         scraper = _make_scraper()
         scraper.cached_count = 3
-        scraper.item_count = 1
+        scraper.misses = Counter(new=1)
         scraper.config.section.return_value = {"mattermost-hook": "https://hook.example"}
 
         with (
@@ -641,6 +642,24 @@ class TestIssue52RunReport:
         metrics = run_metrics(scraper)
         assert metrics["entities_found|entity=procedure|state=new"] == 1
         assert metrics["entities_found|entity=procedure|state=cached"] == 3
+
+    @pytest.mark.asyncio
+    async def test_process_without_a_draft_is_new_only_once(self):
+        """It is skipped every cycle and never cached, so it counted as new every day."""
+        store: dict[str, str] = {}
+        found = []
+        for _ in range(2):
+            scraper = _make_scraper()
+            scraper.config.linearize = True
+            scraper.config.max_concurrency = 1
+            scraper.config.cache.get_raw.side_effect = lambda key, *_: store.get(key)
+            scraper.config.cache.store_raw.side_effect = lambda key, value, *_: store.__setitem__(key, value) or True
+            slugs = await TestIssue104RefreshOnChange._list(scraper, _make_process(), _make_detail(pdf_links=[]))
+            await scraper.process_items(set(slugs))
+            metrics = run_metrics(scraper)
+            assert metrics["entities_skipped|entity=procedure"] == 1
+            found.append([metrics[f"entities_found|entity=procedure|state={s}"] for s in ("new", "retried")])
+        assert found == [[1, 0], [0, 1]]
 
 
 class TestIssue83SummaryAddsUp:

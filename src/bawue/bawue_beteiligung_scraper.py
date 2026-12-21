@@ -5,6 +5,7 @@ import json
 import logging
 import time
 import uuid
+from collections import Counter
 from collections.abc import Awaitable, Callable
 from datetime import UTC, date, datetime
 from functools import partial
@@ -27,7 +28,7 @@ from bawue.config import BawueConfig
 from bawue.observability import record_entities, record_llm
 from bawue.pipeline import VorgangsScraper
 from bawue.rate_limiter import create_upload_limiter
-from bawue.run_report import FailedItem, api_exception_reason, format_duration, format_failed_section
+from bawue.run_report import FailedItem, api_exception_reason, format_duration, format_failed_section, format_states
 from bawue.types import (
     TODO_MARKER,
     UNSET,
@@ -121,7 +122,7 @@ class BawueBeteiligungScraper(VorgangsScraper):
             duration = time.monotonic() - start
             logger.info("Completed in %.1fs", duration)
             _print_beteiligung_summary(
-                self.item_count,
+                self.misses,
                 self.cached_count,
                 self._published,
                 self._skipped,
@@ -139,7 +140,7 @@ class BawueBeteiligungScraper(VorgangsScraper):
         record_entities(
             pmc,
             pmc.ENTITY_PROCEDURE,
-            new=self.item_count,
+            misses=self.misses,
             cached=self.cached_count,
             accepted=self._published,
             skipped=self._skipped,
@@ -437,7 +438,7 @@ def _add_beteiligungsfrist(dokumente: list[Dokument], deadline: date) -> None:
 
 
 def _print_beteiligung_summary(
-    new_or_retried: int,
+    misses: Counter[str],
     cached: int,
     published: int,
     skipped: int,
@@ -448,7 +449,7 @@ def _print_beteiligung_summary(
 ) -> list[str]:
     lines = [
         f"Duration: {format_duration(duration)}",
-        f"Found:       {new_or_retried + cached}  (new or retried {new_or_retried}, cached {cached})",
+        f"Found:       {misses.total() + cached}  ({format_states(misses, cached)})",
         f"Published:   {published}",
         f"Skipped:     {skipped}",
         f"Failed:      {failed}",

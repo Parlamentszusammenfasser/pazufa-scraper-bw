@@ -1392,12 +1392,12 @@ class _InMemoryCache:
 
 
 class TestIssue52RunReport:
-    """Issue #52: a cycle tells cached, changed and other (new or retried) Vorgänge apart, as run
-    metrics since issue #188; the scraper posts nothing to Mattermost itself."""
+    """Issue #52: a cycle tells new, changed, retried and cached Vorgänge apart, as run metrics
+    since issue #188; the scraper posts nothing to Mattermost itself."""
 
     @staticmethod
-    async def _run(scraper, raws) -> tuple[float, float, float]:
-        """(new or retried, changed, cached) Vorgänge of the cycle."""
+    async def _run(scraper, raws) -> tuple[float, ...]:
+        """(new, changed, retried, cached) Vorgänge of the cycle."""
         scraper.config.section.return_value = {"mattermost-hook": "https://hook.example"}
         with (
             patch("bawue.bawue_vorgaenge_scraper.asyncio.to_thread", return_value=raws),
@@ -1407,25 +1407,60 @@ class TestIssue52RunReport:
             await scraper.run()
         post.assert_not_called()
         metrics = run_metrics(scraper)
-        return tuple(metrics[f"entities_found|entity=procedure|state={s}"] for s in ("new", "changed", "cached"))
+        states = ("new", "changed", "retried", "cached")
+        return tuple(metrics[f"entities_found|entity=procedure|state={s}"] for s in states)
+
+    @staticmethod
+    def _next_cycle(previous=None, waiting=False):
+        """Each cycle builds fresh scrapers (__main__.load_scrapers); only the cache persists.
+        *waiting*: every Vorgang misses a PDF, so it is uploaded but not cached (issue #66)."""
+        scraper = TestVorgangRefreshIssue46._scraper()
+        if previous is not None:
+            scraper.config.cache = previous.config.cache
+        if waiting:
+            build = scraper._build_vorgang
+
+            async def _build(raw):
+                scraper._retry_next_cycle.add(raw["vorgangs_id"])
+                return await build(raw)
+
+            scraper._build_vorgang = _build
+        return scraper
 
     @pytest.mark.asyncio
     async def test_new_changed_and_unchanged_are_counted_per_cycle(self):
-        first = TestVorgangRefreshIssue46._scraper()
-        assert await self._run(first, [_make_raw_vorgang("V-1"), _make_raw_vorgang("V-2")]) == (2, 0, 0)
+        first = self._next_cycle()
+        assert await self._run(first, [_make_raw_vorgang("V-1"), _make_raw_vorgang("V-2")]) == (2, 0, 0, 0)
 
-        # Each cycle builds fresh scrapers (__main__.load_scrapers); only the cache persists.
-        second = TestVorgangRefreshIssue46._scraper()
-        second.config.cache = first.config.cache
         changed = _make_raw_vorgang("V-2")
         changed["Aktueller Stand"] = "Abgelehnt"
-        assert await self._run(second, [_make_raw_vorgang("V-1"), changed, _make_raw_vorgang("V-3")]) == (1, 1, 1)
+        raws = [_make_raw_vorgang("V-1"), changed, _make_raw_vorgang("V-3")]
+        assert await self._run(self._next_cycle(first), raws) == (1, 1, 0, 1)
 
     @pytest.mark.asyncio
-    async def test_failed_upload_is_new_or_retried_next_cycle(self):
+    async def test_waiting_for_a_pdf_counts_as_new_or_changed_only_once(self):
+        """In production the same Vorgänge counted as new or changed every day until their PDF came."""
+        raw, changed = _make_raw_vorgang("V-1"), _make_raw_vorgang("V-1")
+        changed["Aktueller Stand"] = "Abgelehnt"
+
+        first = self._next_cycle(waiting=True)
+        assert await self._run(first, [raw]) == (1, 0, 0, 0)
+        assert await self._run(self._next_cycle(first, waiting=True), [raw]) == (0, 0, 1, 0)
+        assert await self._run(self._next_cycle(first, waiting=True), [changed]) == (0, 1, 0, 0)
+        assert await self._run(self._next_cycle(first), [changed]) == (0, 0, 1, 0)  # the PDF is there
+        assert await self._run(self._next_cycle(first), [changed]) == (0, 0, 0, 1)
+
+    @pytest.mark.asyncio
+    async def test_vorgang_cached_before_the_retried_state_counts_as_changed(self):
+        first = self._next_cycle()
+        first.config.cache.data["vg2:V-1"] = "fingerprint of an earlier state"
+        assert await self._run(first, [_make_raw_vorgang("V-1")]) == (0, 1, 0, 0)
+
+    @pytest.mark.asyncio
+    async def test_failed_upload_is_retried_next_cycle(self):
         """Only a successful upload is cached, so a failed (or skipped) Vorgang is retried
         every cycle and never counts as cached or changed."""
-        first = TestVorgangRefreshIssue46._scraper()
+        first = self._next_cycle()
 
         async def _fail(item):
             return None
@@ -1433,9 +1468,7 @@ class TestIssue52RunReport:
         first.send_result = _fail
         await self._run(first, [_make_raw_vorgang("V-1")])
 
-        second = TestVorgangRefreshIssue46._scraper()
-        second.config.cache = first.config.cache
-        assert await self._run(second, [_make_raw_vorgang("V-1")]) == (1, 0, 0)
+        assert await self._run(self._next_cycle(first), [_make_raw_vorgang("V-1")]) == (0, 0, 1, 0)
 
 
 class TestIssue83SummaryAddsUp:
@@ -1459,7 +1492,7 @@ class TestIssue83SummaryAddsUp:
             found = await TestIssue52RunReport._run(scraper, [_make_raw_vorgang("V-1"), _make_raw_vorgang("V-2")])
 
         metrics = run_metrics(scraper)
-        assert found == (2, 0, 0)
+        assert found == (2, 0, 0, 0)
         assert metrics["entities_submitted|entity=procedure|result=accepted"] == 1
         assert metrics["entities_skipped|entity=procedure"] == 0
         assert metrics["entities_failed|entity=procedure|reason=exception"] == 1

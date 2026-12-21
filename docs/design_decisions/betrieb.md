@@ -99,8 +99,10 @@ ein Absturz, OOM oder Timeout schickte gar nichts (GitHub Issue #188).
 `pazufa-metrics-client` an das Pushgateway, Namen und Labels wie auf der Wiki-Seite
 *Observability*. Heartbeat ist `last_success_timestamp_seconds`: nur ein Lauf ohne gescheiterten
 Scraper setzt ihn neu, sonst kommt der letzte Wert aus Redis (`metrics-last-success`), weil jeder
-Push die ganze Gruppe ersetzt. `state="new"` enthält
-erneut versuchte Einträge (ein Cache-Miss unterscheidet sie nicht); Ablehnungen mit HTTP-Status
+Push die ganze Gruppe ersetzt. Was nicht gecacht ist, zählt als
+`state="new"`, `"changed"` oder `"retried"` (unverändert seit dem letzten Versuch: ein PDF fehlt noch,
+der Upload scheiterte, oder der Eintrag wird jedes Mal übersprungen), verglichen über `tried:<key>` in
+Redis. Vor dieser Trennung zählte ein Vorgang ohne PDF jeden Tag als neu oder geändert. Ablehnungen mit HTTP-Status
 zählen als `submitted{result="rejected", statuscode}`, Fehler ohne Antwort als
 `failed{reason="exception"}`, Redis-Fehler als `failed{reason="cache_error"}`, PDFs mit 404 nach
 vier Wochen als `failed{entity="document", reason="not_found"}`. LLM-Tokens (corelib ≥ 0.3.3) gehen als

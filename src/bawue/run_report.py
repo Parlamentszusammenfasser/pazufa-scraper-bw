@@ -1,5 +1,6 @@
 """Shared helpers for scraper run summary reporting."""
 
+from collections import Counter
 from dataclasses import dataclass
 
 
@@ -49,6 +50,11 @@ def format_duration(seconds: float) -> str:
     if hours:
         return f"{hours}h {minutes:02d}m {secs:02d}s"
     return f"{minutes}m {secs:02d}s"
+
+
+def format_states(misses: Counter[str], cached: int) -> str:
+    """The found items by state; *misses* as in Scraper.misses."""
+    return ", ".join([*(f"{state} {misses[state]}" for state in ("new", "changed", "retried")), f"cached {cached}"])
 
 
 def format_failed_section(

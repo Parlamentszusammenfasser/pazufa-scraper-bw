@@ -3,6 +3,7 @@
 import json
 import logging
 import time
+from collections import Counter
 from unittest.mock import ANY, MagicMock, patch
 
 import litellm
@@ -30,15 +31,19 @@ class TestRecordEntities:
         ]
 
         record_entities(
-            pmc, "procedure", new=4, changed=1, cached=7, accepted=2, skipped=1, failed_items=failed, cache_errors=2
+            pmc,
+            "procedure",
+            misses=Counter(new=4, changed=1, retried=5),
+            cached=7,
+            accepted=2,
+            skipped=1,
+            failed_items=failed,
+            cache_errors=2,
         )
 
         reg = pmc._registry
-        assert [_value(reg, "entities_found", entity="procedure", state=s) for s in ("new", "changed", "cached")] == [
-            4,
-            1,
-            7,
-        ]
+        states = ("new", "changed", "retried", "cached")
+        assert [_value(reg, "entities_found", entity="procedure", state=s) for s in states] == [4, 1, 5, 7]
         assert _value(reg, "entities_submitted", entity="procedure", result="accepted", statuscode="") == 2
         assert _value(reg, "entities_submitted", entity="procedure", result="rejected", statuscode="422") == 2
         assert _value(reg, "entities_skipped", entity="procedure", reason="") == 1
@@ -48,8 +53,8 @@ class TestRecordEntities:
     def test_scrapers_of_one_entity_add_up(self):
         """Vorgänge and Beteiligung both report procedures into the same series."""
         pmc = PazufaMetricsClient()
-        record_entities(pmc, "procedure", new=3, cached=1, accepted=3, failed_items=[])
-        record_entities(pmc, "procedure", new=2, cached=4, accepted=1, failed_items=[])
+        record_entities(pmc, "procedure", misses=Counter(new=3), cached=1, accepted=3, failed_items=[])
+        record_entities(pmc, "procedure", misses=Counter(new=2), cached=4, accepted=1, failed_items=[])
 
         assert _value(pmc._registry, "entities_found", entity="procedure", state="new") == 5
         assert _value(pmc._registry, "entities_found", entity="procedure", state="cached") == 5

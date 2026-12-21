@@ -40,17 +40,16 @@ def record_entities(
     pmc: PazufaMetricsClient,
     entity: str,
     *,
-    new: int,
+    misses: Counter[str],
     cached: int,
     accepted: int,
     failed_items: list[FailedItem],
-    changed: int = 0,
     skipped: int = 0,
     cache_errors: int = 0,
 ) -> None:
-    """One scraper's counts. *new* includes retried ones: a cache miss can't tell them apart."""
-    pmc.increaseMetricEntitiesFound(new, entity, M.STATE_NEW)
-    pmc.increaseMetricEntitiesFound(changed, entity, M.STATE_CHANGED)
+    """One scraper's counts; *misses* as in Scraper.misses."""
+    for state in (M.STATE_NEW, M.STATE_CHANGED, M.STATE_RETRIED):
+        pmc.increaseMetricEntitiesFound(misses[state], entity, state)
     pmc.increaseMetricEntitiesFound(cached, entity, M.STATE_CACHED)
     pmc.increaseMetricEntitiesSubmitted(accepted, entity, M.RESULT_ACCEPTED)
     pmc.increaseMetricEntitiesSkipped(skipped, entity)
