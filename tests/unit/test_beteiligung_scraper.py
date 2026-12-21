@@ -643,23 +643,37 @@ class TestIssue52RunReport:
         assert metrics["entities_found|entity=procedure|state=new"] == 1
         assert metrics["entities_found|entity=procedure|state=cached"] == 3
 
+    @staticmethod
+    async def _states(store, detail=None, error=None) -> tuple[float, ...]:
+        """(new, changed, retried) processes of one cycle; only *store* outlives it."""
+        scraper = _make_scraper()
+        scraper.config.linearize = True
+        scraper.config.max_concurrency = 1
+        scraper.config.cache.get_raw.side_effect = lambda key, *_: store.get(key)
+        scraper.config.cache.store_raw.side_effect = lambda key, value, *_: store.__setitem__(key, value) or True
+        scraper._client.fetch_process_detail.side_effect = error
+        slugs = await TestIssue104RefreshOnChange._list(scraper, _make_process(), detail)
+        await scraper.process_items(set(slugs))
+        metrics = run_metrics(scraper)
+        return tuple(metrics[f"entities_found|entity=procedure|state={s}"] for s in ("new", "changed", "retried"))
+
     @pytest.mark.asyncio
     async def test_process_without_a_draft_is_new_only_once(self):
         """It is skipped every cycle and never cached, so it counted as new every day."""
         store: dict[str, str] = {}
-        found = []
-        for _ in range(2):
-            scraper = _make_scraper()
-            scraper.config.linearize = True
-            scraper.config.max_concurrency = 1
-            scraper.config.cache.get_raw.side_effect = lambda key, *_: store.get(key)
-            scraper.config.cache.store_raw.side_effect = lambda key, value, *_: store.__setitem__(key, value) or True
-            slugs = await TestIssue104RefreshOnChange._list(scraper, _make_process(), _make_detail(pdf_links=[]))
-            await scraper.process_items(set(slugs))
-            metrics = run_metrics(scraper)
-            assert metrics["entities_skipped|entity=procedure"] == 1
-            found.append([metrics[f"entities_found|entity=procedure|state={s}"] for s in ("new", "retried")])
-        assert found == [[1, 0], [0, 1]]
+        detail = _make_detail(pdf_links=[])
+        assert await self._states(store, detail) == (1, 0, 0)
+        assert await self._states(store, detail) == (0, 0, 1)
+
+    @pytest.mark.asyncio
+    async def test_unreadable_page_is_new_only_once(self):
+        store: dict[str, str] = {}
+        down = TimeoutError("portal timeout")
+        assert await self._states(store, error=down) == (1, 0, 0)
+        assert await self._states(store, error=down) == (0, 0, 1)
+        assert await self._states(store, _make_detail(pdf_links=[])) == (0, 1, 0)  # first time it can be read
+        assert await self._states(store, error=down) == (0, 0, 1)
+        assert await self._states(store, _make_detail(pdf_links=[])) == (0, 0, 1)  # an outage is no change
 
 
 class TestIssue83SummaryAddsUp:

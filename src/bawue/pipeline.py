@@ -119,14 +119,12 @@ class Scraper(ABC):
         logger.info("Processing Items Now")
         semaphore = asyncio.Semaphore(self.config.max_concurrency)
 
-        misses: Counter[str] = Counter()
+        states: dict[str, str] = {}
         cache_errors = 0
         for item in sorted(items):
             key = await self.make_cache_key(item)
             try:
                 cached = await self.get_cached_result(key)
-                if cached is None:
-                    misses[self._miss_state(key)] += 1
             except RedisUnavailableError:
                 # Unknown whether it is current: building it may redo a whole upload (DD-073).
                 cache_errors += 1
@@ -136,11 +134,12 @@ class Scraper(ABC):
                 skipped_count += 1
                 continue
 
+            states[key] = self._miss_state(key)
             tasks.append(self.helper_extract_send_item(item, semaphore))
             processed_count += 1
 
         self.item_count = len(tasks)
-        self.misses = misses
+        self.misses = Counter(states.values())
         self.cached_count = skipped_count
         self.cache_errors = cache_errors
         logger.info(
@@ -165,6 +164,13 @@ class Scraper(ABC):
                     "%s: Error during item extraction gathering: %s", self.__class__.__name__, e, exc_info=True
                 )
 
+        # Only now: a killed run pushes no metrics, so its restart must count the same states.
+        for key, state in states.items():
+            # "unread": a source that could never be read counts as new only once, too.
+            fingerprint = self._fingerprints.get(key) or ("unread" if state == "new" else None)
+            if fingerprint:
+                self.config.cache.store_raw(f"tried:{key}", fingerprint)
+
         return results
 
     def _miss_state(self, item_key: str) -> str:
@@ -175,12 +181,14 @@ class Scraper(ABC):
         """
         cache = self.config.cache
         # The cache entry covers items uploaded before `tried:` existed.
-        tried = cache.get_raw(f"tried:{item_key}") or cache.get_raw(f"{self.cache_prefix}{item_key}")
+        try:
+            tried = cache.get_raw(f"tried:{item_key}") or cache.get_raw(f"{self.cache_prefix}{item_key}")
+        except RedisUnavailableError:
+            return "new"  # a guess, but no reason to skip the item
         current = self._fingerprints.get(item_key)
-        if current is not None:  # None: the source could not be read, nothing to compare
-            cache.store_raw(f"tried:{item_key}", current)
         if tried is None:
             return "new"
+        # None: the source could not be read, nothing to compare
         return "retried" if current in (None, tried) else "changed"
 
     async def process_results(self, results: list[Any]) -> tuple[int, int, int]:
