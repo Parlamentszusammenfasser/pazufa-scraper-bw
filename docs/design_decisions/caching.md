@@ -3,7 +3,8 @@
 # Caching
 
 Wann ein Vorgang oder Sitzungstag neu hochgeladen wird. Die Schlüssel haben kein TTL. Ein
-voller Neubau eines Bestands heißt: die Einträge des Präfixes löschen. Eine eingebaute
+voller Neubau eines Bestands heißt: die Einträge des Präfixes löschen (bleiben die zugehörigen
+`tried:`-Einträge, zählt der Neubau in den Metriken als `retried`). Eine eingebaute
 Versionskonstante gibt es bewusst nicht; ein gezielter Neubau ändert den Fingerprint
 (Beispiel: DD-071).
 
