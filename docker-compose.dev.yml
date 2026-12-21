@@ -30,7 +30,7 @@ services:
       - "6379:6379"
 
   pazufa-backend:
-    image: pazufa/backend:0.3.6@sha256:781c194bb98f2cf64f95a615182cc7e870218c3c33df9f1019b3efe33448ec3a
+    image: pazufa/backend:0.3.7@sha256:8388de1a867584406e66066922adf53e4a25a23ea3a39a54ecbf399dbecb69b1
     ports:
       - "8090:8080"
     environment:
