@@ -1,6 +1,6 @@
 # CLAUDE.md — BaWue Scraper
 
-Scrapes Landtag Baden-Württemberg (parliament code `BW`, Wahlperiode 18, Python 3.14,
+Scrapes Landtag Baden-Württemberg (parliament code `BW`, Wahlperiode 18, Python 3.15,
 package `bawue` in `src/`) and pushes `Vorgang`/`Sitzung` objects to the
 [PaZuFa](https://codeberg.org/PaZuFa/parlamentszusammenfasser) Write-API v2. Depends only on
 [pazufa-scraper-core](https://codeberg.org/PaZuFa/pazufa-scraper-core) (pinned git tag).

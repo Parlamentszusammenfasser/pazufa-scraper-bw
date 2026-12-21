@@ -72,7 +72,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.14'
+          python-version: '3.15'
       - run: pip install --quiet ruff
       - run: ruff check src/ tests/
 
@@ -83,7 +83,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.14'
+          python-version: '3.15'
       - run: pip install --quiet ruff
       - run: ruff format --check src/ tests/
 
@@ -96,7 +96,7 @@ jobs:
         run: pipx install poetry
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.14'
+          python-version: '3.15'
           cache: poetry
       # poetry.toml enforces no-scripts; install won't modify the lockfile.
       # pazufa-corelib is fetched from its pinned git tag (see pyproject.toml).
@@ -145,7 +145,7 @@ jobs:
           fetch-depth: 0  # PSR needs full history + tags to parse commits
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
-          python-version: '3.14'
+          python-version: '3.15'
       - run: pip install --quiet "python-semantic-release==10.5.3"
       - name: Configure git
         run: |
