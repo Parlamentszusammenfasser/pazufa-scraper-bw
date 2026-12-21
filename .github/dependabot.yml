@@ -24,8 +24,8 @@ updates:
       prefix: chore  # "chore(deps):" cuts no release; ships with the next fix/feat
       include: scope
 
-  # Base image in the Dockerfile. Minor/major are ignored: requires-python is <3.15 and the
-  # site-packages path in the Dockerfile names 3.14, so a new minor is a deliberate change.
+  # Base image in the Dockerfile. Minor/major are ignored: requires-python is <3.16 and the
+  # site-packages path in the Dockerfile names 3.15, so a new minor is a deliberate change.
   - package-ecosystem: docker
     directory: /
     schedule:

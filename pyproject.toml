@@ -4,7 +4,7 @@ version = "0.1.0b1"
 description = "Baden-Württemberg PARLIS scraper for the PaZuFa platform"
 authors = [{name = "schneefisch"}]
 readme = "README.md"
-requires-python = ">=3.14,<3.15"
+requires-python = ">=3.15,<3.16"
 dynamic = ["dependencies"]
 
 [tool.poetry]
@@ -15,7 +15,7 @@ packages = [{include = "bawue", from = "src"}]
 # break this image build — see migration doc §6 D5 / success criterion C6.
 # For local iteration against a sibling checkout, uncomment the dev-group
 # override below.
-pazufa-corelib = {git = "https://codeberg.org/PaZuFa/pazufa-scraper-core.git", rev = "v0.3.6"}
+pazufa-corelib = {git = "https://codeberg.org/PaZuFa/pazufa-scraper-core.git", rev = "v0.3.7"}
 # Shared metric names and labels for all PaZuFa scrapers (issue #188); no tag yet, so a commit.
 pazufa-metrics-client = {git = "https://codeberg.org/PaZuFa/pazufa-metrics-client.git", rev = "781701a3ace4cce95179c7929b1307d642846b97"}
 httpx = ">=0.29.0"          # via corelib transitively; pinned explicitly (used by bawue.api)

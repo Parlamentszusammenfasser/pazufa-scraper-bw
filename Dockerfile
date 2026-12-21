@@ -1,5 +1,5 @@
 # ---- Builder stage ----
-FROM python:3.14.11-slim@sha256:f184ac0582d6fbb935f7398493e0e2dc0a378afb0ee0ce9fe9cf42529e419f76 AS builder
+FROM python:3.15.3-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d AS builder
 
 # Only git (for the git-pinned deps): every dependency ships a wheel, so no
 # compiler is needed. Add build-essential back if one ever stops doing so.
@@ -20,7 +20,7 @@ RUN poetry config virtualenvs.create false \
     && poetry install --no-interaction --no-ansi --only main --no-root
 
 # ---- Runtime stage ----
-FROM python:3.14.11-slim@sha256:f184ac0582d6fbb935f7398493e0e2dc0a378afb0ee0ce9fe9cf42529e419f76
+FROM python:3.15.3-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d
 
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
@@ -35,7 +35,7 @@ WORKDIR /app
 # Copy installed Python packages from builder (corelib is a regular installed
 # package now — the git dependency is not an editable install, so no vendored
 # sources need to be present at runtime).
-COPY --from=builder /usr/local/lib/python3.14/site-packages /usr/local/lib/python3.14/site-packages
+COPY --from=builder /usr/local/lib/python3.15/site-packages /usr/local/lib/python3.15/site-packages
 COPY --from=builder /usr/local/bin /usr/local/bin
 
 COPY src/ src/
