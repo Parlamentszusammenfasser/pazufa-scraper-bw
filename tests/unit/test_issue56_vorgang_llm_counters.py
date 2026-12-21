@@ -14,6 +14,7 @@ run must say how it went:
 
 import json
 import logging
+from collections import Counter
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
@@ -258,8 +259,7 @@ class TestReport:
         lines = _print_vorgaenge_summary(
             18,
             {},
-            new_or_retried=1,
-            changed=0,
+            misses=Counter(new=1),
             cached=0,
             published=1,
             skipped=0,
@@ -271,6 +271,6 @@ class TestReport:
         assert "LLM per Vorgang:" in lines
 
     def test_beteiligung_report_shows_counters_without_enriched_documents(self):
-        lines = _print_beteiligung_summary(1, 0, 1, 0, 0, 1.0, _vorgang_metrics())
+        lines = _print_beteiligung_summary(Counter(new=1), 0, 1, 0, 0, 1.0, _vorgang_metrics())
 
         assert "LLM per Vorgang:" in lines

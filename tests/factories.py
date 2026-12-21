@@ -1,5 +1,6 @@
 """Scrapers for tests, built without __init__ (no TOML, network or Redis)."""
 
+from collections import Counter
 from unittest.mock import MagicMock
 
 import toml
@@ -30,6 +31,8 @@ def make_scraper[S: Scraper](cls: type[S]) -> S:
         "config": None,
         "session": None,
         "item_count": 0,
+        "misses": Counter(),
+        "_fingerprints": {},
         "cached_count": 0,
         "cache_errors": 0,
     }
@@ -40,7 +43,6 @@ def make_scraper[S: Scraper](cls: type[S]) -> S:
             "_gsblt_dates": None,
             "_dropped_fundstellen": {},
             "_retry_next_cycle": set(),
-            "_changed": 0,
             "_missing": set(),
             # No Beteiligung drafts registered: no bill looks for one (DD-079).
             "_entwuerfe": {},

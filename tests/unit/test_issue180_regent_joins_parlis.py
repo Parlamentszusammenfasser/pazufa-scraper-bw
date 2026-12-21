@@ -8,6 +8,7 @@ the backend already has, adds the draft's station to it.
 import gzip
 import json
 import logging
+from collections import Counter
 from dataclasses import dataclass
 from datetime import date
 from pathlib import Path
@@ -230,8 +231,7 @@ def test_run_report_lists_every_join():
     lines = _print_vorgaenge_summary(
         18,
         {},
-        new_or_retried=1,
-        changed=0,
+        misses=Counter(new=1),
         cached=0,
         published=1,
         skipped=0,

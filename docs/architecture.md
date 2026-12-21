@@ -297,7 +297,7 @@ IDs. Items whose `Vorgangstyp` field doesn't match the enabled set are dropped d
 | Capability          | Provided by                                              |
 |---------------------|----------------------------------------------------------|
 | Scheduling          | Cloud Scheduler → Cloud Run Job; `bawue.__main__` runs one cycle and exits |
-| Redis caching       | `bawue.cache` — no TTL, `vg2:`/`sz:`/`llm-semantics:`/`drucks-hash:`/`beteiligungsfristen`/`beteiligung-entwuerfe`/`entwurf-uebernahmen` keys (DD-052/066/076/079) |
+| Redis caching       | `bawue.cache` — no TTL, `vg2:`/`sz:`/`tried:`/`llm-semantics:`/`drucks-hash:`/`beteiligungsfristen`/`beteiligung-entwuerfe`/`entwurf-uebernahmen` keys (DD-052/066/076/079) |
 | API client          | `pazufa-scraper-core` httpx client + `bawue.upload_throttle` retry |
 | Models              | `pazufa-scraper-core` models generated from OpenAPI spec |
 | Document processing | pazufa-parser/OCR + LLM pipeline (`bawue.pdf_text`, `bawue.bawue_dok`) |

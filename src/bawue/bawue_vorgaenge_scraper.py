@@ -35,7 +35,7 @@ from bawue.parlis_client import ParlisClient
 from bawue.pdf_text import PdfNotAvailableError, read_pdf
 from bawue.pipeline import VorgangsScraper
 from bawue.rate_limiter import create_upload_limiter
-from bawue.run_report import FailedItem, api_exception_reason, format_duration, format_failed_section
+from bawue.run_report import FailedItem, api_exception_reason, format_duration, format_failed_section, format_states
 from bawue.stationen import (
     assign_stable_station_ids,
     attach_stellungnahme,
@@ -290,8 +290,6 @@ class BawueVorgaengeScraper(VorgangsScraper):
         self._published: int = 0
         self._failed: int = 0
         self._skipped: int = 0
-        # Cache misses whose PARLIS record changed since its last upload (issue #52).
-        self._changed: int = 0
         self._by_type: dict[str, int] = {}
         self._failed_items: list[FailedItem] = []
         self._parlis_errors: list[str] = []
@@ -332,8 +330,7 @@ class BawueVorgaengeScraper(VorgangsScraper):
             _print_vorgaenge_summary(
                 self._wahlperiode,
                 self._by_type,
-                new_or_retried=self.item_count - self._changed,
-                changed=self._changed,
+                misses=self.misses,
                 cached=self.cached_count,
                 published=self._published,
                 skipped=self._skipped,
@@ -359,8 +356,7 @@ class BawueVorgaengeScraper(VorgangsScraper):
         record_entities(
             pmc,
             pmc.ENTITY_PROCEDURE,
-            new=self.item_count - self._changed,
-            changed=self._changed,
+            misses=self.misses,
             cached=self.cached_count,
             accepted=self._published,
             skipped=self._skipped,
@@ -481,15 +477,10 @@ class BawueVorgaengeScraper(VorgangsScraper):
             reset_vorgangs_id(token)
 
     async def get_cached_result(self, item_key: str) -> str | None:
-        """A cache hit only while the PARLIS record is unchanged (issue #46, DD-052).
-
-        Also counts a stale entry as changed (issue #52), so call it once per key.
-        """
+        """A cache hit only while the PARLIS record is unchanged (issue #46, DD-052)."""
         cached = await super().get_cached_result(item_key)
         if cached == self._fingerprints.get(item_key):
             return cached
-        if cached is not None:
-            self._changed += 1
         return None
 
     async def store_extracted_result(self, item_key: str, result: Vorgang) -> None:
@@ -1561,8 +1552,7 @@ def _print_vorgaenge_summary(
     wahlperiode: int,
     by_type: dict[str, int],
     *,
-    new_or_retried: int,
-    changed: int,
+    misses: Counter[str],
     cached: int,
     published: int,
     skipped: int,
@@ -1577,8 +1567,7 @@ def _print_vorgaenge_summary(
 ) -> list[str]:
     lines = [
         f"Wahlperiode: {wahlperiode} | Duration: {format_duration(duration)}",
-        f"Found:       {new_or_retried + changed + cached}"
-        f"  (new or retried {new_or_retried}, changed {changed}, cached {cached})",
+        f"Found:       {misses.total() + cached}  ({format_states(misses, cached)})",
         f"Published:   {published}",
         f"Skipped:     {skipped}",
         f"Failed:      {failed}",

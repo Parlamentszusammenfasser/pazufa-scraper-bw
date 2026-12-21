@@ -12,6 +12,7 @@ import asyncio
 import json
 import logging
 from abc import ABC, abstractmethod
+from collections import Counter
 from hashlib import sha256
 from pathlib import Path
 from typing import Any
@@ -28,6 +29,10 @@ logger = logging.getLogger(__name__)
 class Scraper(ABC):
     # Heads this scraper's part of the Mattermost error report (DD-082).
     title = ""
+    # Prefix of the cache entry get_cached_result reads for an item key.
+    cache_prefix = ""
+    # Per item key, what its source looks like now; each scraper fills it while listing.
+    _fingerprints: dict[str, str]
 
     def __init__(
         self,
@@ -44,6 +49,8 @@ class Scraper(ABC):
         self.session = session
         self.item_count = 0
         self.items_done = 0
+        # The items built this cycle by state: new, changed or retried.
+        self.misses: Counter[str] = Counter()
         # Items skipped this cycle because their cache entry is current.
         self.cached_count = 0
         # Items skipped this cycle because Redis failed on their lookup (issue #105).
@@ -112,11 +119,14 @@ class Scraper(ABC):
         logger.info("Processing Items Now")
         semaphore = asyncio.Semaphore(self.config.max_concurrency)
 
+        misses: Counter[str] = Counter()
         cache_errors = 0
         for item in sorted(items):
             key = await self.make_cache_key(item)
             try:
                 cached = await self.get_cached_result(key)
+                if cached is None:
+                    misses[self._miss_state(key)] += 1
             except RedisUnavailableError:
                 # Unknown whether it is current: building it may redo a whole upload (DD-073).
                 cache_errors += 1
@@ -130,6 +140,7 @@ class Scraper(ABC):
             processed_count += 1
 
         self.item_count = len(tasks)
+        self.misses = misses
         self.cached_count = skipped_count
         self.cache_errors = cache_errors
         logger.info(
@@ -155,6 +166,22 @@ class Scraper(ABC):
                 )
 
         return results
+
+    def _miss_state(self, item_key: str) -> str:
+        """Whether an item to build is new, changed or retried (DD-082).
+
+        Compares with the source the last cycle tried to build it from. That has its own key and
+        only feeds the metrics: an incomplete item must stay a cache miss (DD-052, DD-070).
+        """
+        cache = self.config.cache
+        # The cache entry covers items uploaded before `tried:` existed.
+        tried = cache.get_raw(f"tried:{item_key}") or cache.get_raw(f"{self.cache_prefix}{item_key}")
+        current = self._fingerprints.get(item_key)
+        if current is not None:  # None: the source could not be read, nothing to compare
+            cache.store_raw(f"tried:{item_key}", current)
+        if tried is None:
+            return "new"
+        return "retried" if current in (None, tried) else "changed"
 
     async def process_results(self, results: list[Any]) -> tuple[int, int, int]:
         success_count = 0
@@ -230,13 +257,15 @@ class Scraper(ABC):
 
 
 class VorgangsScraper(Scraper):
+    cache_prefix = "vg2:"
+
     async def make_cache_key(self, item: Any) -> str:
         return str(item)
 
     # Both Vorgang scrapers store a fingerprint of their source under `vg2:<key>` and
     # count a hit only while it matches (DD-052); each builds its own fingerprint.
     async def get_cached_result(self, item_key: str) -> str | None:
-        return self.config.cache.get_raw(f"vg2:{item_key}", "Vorgang")
+        return self.config.cache.get_raw(f"{self.cache_prefix}{item_key}", "Vorgang")
 
 
 class SitzungsScraper(Scraper):

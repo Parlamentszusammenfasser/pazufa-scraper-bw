@@ -7,6 +7,7 @@ import logging
 import ssl
 import time
 import uuid
+from collections import Counter
 from hashlib import sha256
 from typing import Any
 from uuid import NAMESPACE_URL, uuid5
@@ -24,7 +25,7 @@ from bawue.observability import record_entities
 from bawue.pdf_text import read_pdf
 from bawue.pipeline import SitzungsScraper
 from bawue.rate_limiter import create_upload_limiter
-from bawue.run_report import FailedItem, api_exception_reason, format_duration, format_failed_section
+from bawue.run_report import FailedItem, api_exception_reason, format_duration, format_failed_section, format_states
 from bawue.tagesordnung import TAGESORDNUNGEN_URL, ParsedTop, agenda_links, parse_tops
 from bawue.types import TODO_MARKER, Doktyp, Dokument, Gremium, Parlament, ReservedGremium, Sitzung, Top, none_if_blank
 from bawue.upload_throttle import with_upload_retry
@@ -77,7 +78,7 @@ class BawueSitzungenScraper(SitzungsScraper):
             logger.info("Completed in %.1fs", duration)
             _print_sitzungen_summary(
                 self._total_dates,
-                self.item_count,
+                self.misses,
                 self.cached_count,
                 self._published_dates,
                 self._failed_dates,
@@ -95,7 +96,7 @@ class BawueSitzungenScraper(SitzungsScraper):
         record_entities(
             pmc,
             pmc.ENTITY_SESSION,
-            new=self.item_count,
+            misses=self.misses,
             cached=self.cached_count,
             accepted=self._published_dates,
             failed_items=self._failed_items,
@@ -396,7 +397,7 @@ def _agenda_fingerprint(agenda: tuple[int, list[ParsedTop]]) -> str:
 
 def _print_sitzungen_summary(
     total_dates: int,
-    new_or_retried_dates: int,
+    misses: Counter[str],
     cached_dates: int,
     published_dates: int,
     failed_dates: int,
@@ -406,7 +407,7 @@ def _print_sitzungen_summary(
 ) -> list[str]:
     lines = [
         f"Duration: {format_duration(duration)}",
-        f"Dates found:      {total_dates}  (new or retried {new_or_retried_dates}, cached {cached_dates})",
+        f"Dates found:      {total_dates}  ({format_states(misses, cached_dates)})",
         f"Dates published:  {published_dates}",
         f"Dates failed:     {failed_dates}",
         f"Total sitzungen:  {published_sitzungen}",
