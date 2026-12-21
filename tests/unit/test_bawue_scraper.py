@@ -1,5 +1,6 @@
 """Tests for the BawueVorgaengeScraper item_extractor logic."""
 
+import asyncio
 import copy
 import hashlib
 import json
@@ -1449,6 +1450,16 @@ class TestIssue52RunReport:
         assert await self._run(self._next_cycle(first, waiting=True), [changed]) == (0, 1, 0, 0)
         assert await self._run(self._next_cycle(first), [changed]) == (0, 0, 1, 0)  # the PDF is there
         assert await self._run(self._next_cycle(first), [changed]) == (0, 0, 0, 1)
+
+    @pytest.mark.asyncio
+    async def test_new_vorgang_stays_new_after_a_killed_run(self):
+        """A killed run pushes no metrics, and Cloud Run restarts the job."""
+        killed = self._next_cycle()
+        killed.send_result = AsyncMock(side_effect=asyncio.CancelledError)
+        with pytest.raises(asyncio.CancelledError):
+            await self._run(killed, [_make_raw_vorgang("V-1")])
+
+        assert await self._run(self._next_cycle(killed), [_make_raw_vorgang("V-1")]) == (1, 0, 0, 0)
 
     @pytest.mark.asyncio
     async def test_vorgang_cached_before_the_retried_state_counts_as_changed(self):

@@ -120,6 +120,7 @@ class Scraper(ABC):
         semaphore = asyncio.Semaphore(self.config.max_concurrency)
 
         misses: Counter[str] = Counter()
+        tried: list[str] = []
         cache_errors = 0
         for item in sorted(items):
             key = await self.make_cache_key(item)
@@ -137,6 +138,7 @@ class Scraper(ABC):
                 continue
 
             tasks.append(self.helper_extract_send_item(item, semaphore))
+            tried.append(key)
             processed_count += 1
 
         self.item_count = len(tasks)
@@ -165,6 +167,11 @@ class Scraper(ABC):
                     "%s: Error during item extraction gathering: %s", self.__class__.__name__, e, exc_info=True
                 )
 
+        # Only now: a killed run pushes no metrics, so its restart must count the same states.
+        for key in tried:
+            if key in self._fingerprints:
+                self.config.cache.store_raw(f"tried:{key}", self._fingerprints[key])
+
         return results
 
     def _miss_state(self, item_key: str) -> str:
@@ -177,10 +184,9 @@ class Scraper(ABC):
         # The cache entry covers items uploaded before `tried:` existed.
         tried = cache.get_raw(f"tried:{item_key}") or cache.get_raw(f"{self.cache_prefix}{item_key}")
         current = self._fingerprints.get(item_key)
-        if current is not None:  # None: the source could not be read, nothing to compare
-            cache.store_raw(f"tried:{item_key}", current)
         if tried is None:
             return "new"
+        # None: the source could not be read, nothing to compare
         return "retried" if current in (None, tried) else "changed"
 
     async def process_results(self, results: list[Any]) -> tuple[int, int, int]:
