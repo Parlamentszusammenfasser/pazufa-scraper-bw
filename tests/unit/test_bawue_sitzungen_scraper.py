@@ -596,6 +596,28 @@ class TestIssue66Tops:
         assert scraper.config.cache.get_raw(key) is None
 
     @pytest.mark.asyncio
+    async def test_day_waiting_for_a_drucksache_is_new_only_once(self):
+        cache = None
+
+        async def _states():
+            nonlocal cache
+            scraper, _ = await self._extract(_site(), uploaded=("18/700", "18/659", "18/692"))
+            scraper.config.max_concurrency = 1
+            scraper.config.cache = cache = cache or scraper.config.cache
+            scraper.send_result = AsyncMock(return_value=True)
+            await scraper.process_items({"2026-02-27"})
+            return dict(scraper.misses)
+
+        assert await _states() == {"new": 1}
+        assert await _states() == {"retried": 1}
+
+        # Uploaded before `tried:` existed: only the day's own entry tells that it changed.
+        [tried] = [key for key in cache.data if key.startswith("tried:")]
+        del cache.data[tried]
+        cache.data[tried.removeprefix("tried:")] = "fingerprint of an earlier state"
+        assert await _states() == {"changed": 1}
+
+    @pytest.mark.asyncio
     @pytest.mark.parametrize(
         "pages",
         [
