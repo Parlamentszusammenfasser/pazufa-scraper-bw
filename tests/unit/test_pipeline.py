@@ -47,12 +47,12 @@ def _http_error(status: int) -> requests.HTTPError:
     [
         (
             requests.exceptions.ConnectTimeout("timed out"),
-            "Beteiligungsportal not reachable (ConnectTimeout), skipped this run. "
+            "Beteiligungsportal not reachable (ConnectTimeout), items missing from this run. "
             "Usually temporary: the next run should catch up. If this repeats, check the site.",
         ),
         (
             _http_error(503),
-            "Beteiligungsportal not reachable (HTTP 503), skipped this run. "
+            "Beteiligungsportal not reachable (HTTP 503), items missing from this run. "
             "Usually temporary: the next run should catch up. If this repeats, check the site.",
         ),
         # The site answers: must not promise that it goes away by itself.

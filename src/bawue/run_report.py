@@ -106,7 +106,7 @@ def format_listing_errors(source: str, errors: list[Exception]) -> list[str]:
     outages = [reason for e in errors if (reason := _outage(e))]
     if outages:
         lines.append(
-            f"{source} not reachable ({outages[0]}), skipped this run. "
+            f"{source} not reachable ({outages[0]}), items missing from this run. "
             "Usually temporary: the next run should catch up. If this repeats, check the site."
         )
     others = [" ".join(api_exception_reason(e).split())[:200] for e in errors if not _outage(e)]
