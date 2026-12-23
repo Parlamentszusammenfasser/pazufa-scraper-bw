@@ -68,7 +68,9 @@ def backend(httpserver, mock_backend, bawue_config):
         return WerkzeugResponse(status=200, content_type="application/json", response=json.dumps(bill))
 
     httpserver.expect_request(re.compile(r"^/api/v2/vorgang/[0-9a-f-]+$"), method="GET").respond_with_handler(_get)
-    return state
+    # `asked` is about the join: leave out the GETs that count new Stationen (DD-082).
+    with patch("bawue.upload_throttle.vorgang_parts", return_value=(set(), set())):
+        yield state
 
 
 def _beteiligung(config, status: str = "closed") -> BawueBeteiligungScraper:

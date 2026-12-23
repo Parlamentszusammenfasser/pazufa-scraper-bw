@@ -61,6 +61,12 @@ def record_entities(
     pmc.increaseMetricEntitiesFailed(cache_errors, entity, "cache_error")
 
 
+def record_new_parts(pmc: PazufaMetricsClient, *, stationen: int, dokumente: int) -> None:
+    """What the uploads added to the backend's Vorgänge (DD-082)."""
+    pmc.increaseMetricEntitiesFound(stationen, "station", M.STATE_NEW)  # the client has no constant for it
+    pmc.increaseMetricEntitiesFound(dokumente, M.ENTITY_DOCUMENT, M.STATE_NEW)
+
+
 def record_llm(pmc: PazufaMetricsClient, llm: LLMMetrics, connector: LLMConnector | None) -> None:
     if connector is not None:
         # reasoning is part of completion: sum only prompt + completion for the total.

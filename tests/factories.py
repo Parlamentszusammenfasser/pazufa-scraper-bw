@@ -9,7 +9,7 @@ from pazufa_metrics_client import PazufaMetricsClient
 from bawue.bawue_beteiligung_scraper import BawueBeteiligungScraper
 from bawue.bawue_sitzungen_scraper import BawueSitzungenScraper
 from bawue.bawue_vorgaenge_scraper import BawueVorgaengeScraper
-from bawue.pipeline import Scraper
+from bawue.pipeline import Scraper, VorgangsScraper
 
 
 def mock_config(toml_text: str = "") -> MagicMock:
@@ -37,6 +37,8 @@ def make_scraper[S: Scraper](cls: type[S]) -> S:
         "cache_errors": 0,
         "listing_errors": [],
     }
+    if issubclass(cls, VorgangsScraper):
+        state |= {"_new_stationen": 0, "_new_dokumente": 0}
     if issubclass(cls, BawueVorgaengeScraper):
         state |= {
             "_emit_initdrucks_ident": True,

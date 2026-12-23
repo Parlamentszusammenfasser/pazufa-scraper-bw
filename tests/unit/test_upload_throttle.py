@@ -2,10 +2,11 @@
 
 import logging
 from unittest.mock import MagicMock, patch
+from uuid import uuid4
 
 import pytest
 
-from bawue.api import BawueApiError
+from bawue.api import BawueApiError, build_client
 from bawue.rate_limiter import AdaptiveRateLimiter
 from bawue.upload_throttle import UploadOutcome, upload_vorgang, with_upload_retry
 
@@ -125,3 +126,61 @@ class TestUploadVorgang:
             outcome = upload_vorgang(MagicMock(), "scraper-id", limiter, MagicMock(titel="T"))
 
         assert outcome == UploadOutcome(vorgang=None, error=reason, status=status)
+
+
+class TestNewPartsAreCounted:
+    """DD-082: the metrics show how many Stationen and Dokumente an upload added to the backend."""
+
+    KNOWN, NEW = (
+        {
+            "api_id": str(uuid4()),
+            "zp_start": "2026-06-22T00:00:00Z",
+            "gremium": {"parlament": "BW", "wahlperiode": 18, "name": "plenum"},
+            "typ": "parl-initiativ",
+            "dokumente": [str(uuid4())],
+            "stellungnahmen": stellungnahmen,
+        }
+        for stellungnahmen in ([], [str(uuid4())])
+    )
+
+    @staticmethod
+    def _upload(httpserver, limiter, *gets) -> UploadOutcome:
+        """Upload against a backend answering GET with *gets* in turn: Stationen, or an error status."""
+        item = MagicMock(titel="T", api_id=str(uuid4()))
+        vorgang = {
+            "api_id": item.api_id,
+            "titel": "T",
+            "wahlperiode": 18,
+            "verfassungsaendernd": False,
+            "typ": "gg-land-parl",
+            "initiatoren": [],
+        }
+        for answer in gets:
+            request = httpserver.expect_ordered_request(f"/api/v2/vorgang/{item.api_id}", method="GET")
+            if isinstance(answer, int):
+                request.respond_with_data(status=answer)
+            else:
+                request.respond_with_json(vorgang | {"stationen": answer})
+        client = build_client(httpserver.url_for("").rstrip("/"), "key")
+        with patch("bawue.upload_throttle.put_vorgang"):
+            outcome = upload_vorgang(client, "scraper-id", limiter, item)
+        assert outcome.vorgang is item  # counting never costs an upload
+        return outcome
+
+    @pytest.mark.parametrize(
+        ("before", "after", "new"),
+        [
+            (404, [KNOWN, NEW], (2, 3)),
+            ([KNOWN], [KNOWN, NEW], (1, 2)),
+            ([KNOWN], [KNOWN], (0, 0)),
+            ([KNOWN], 500, (0, 0)),
+        ],
+        ids=["new Vorgang", "new Station", "unchanged", "unreadable afterwards"],
+    )
+    def test_against_what_the_backend_had(self, httpserver, limiter, before, after, new):
+        outcome = self._upload(httpserver, limiter, before, after)
+        assert (outcome.new_stationen, outcome.new_dokumente) == new
+
+    def test_unreadable_before_does_not_count_everything_as_new(self, httpserver, limiter):
+        outcome = self._upload(httpserver, limiter, 500)
+        assert (outcome.new_stationen, outcome.new_dokumente) == (0, 0)

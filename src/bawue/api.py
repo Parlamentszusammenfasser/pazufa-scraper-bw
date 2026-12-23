@@ -55,14 +55,27 @@ def build_client(database_url: str, api_key: str) -> AuthenticatedClient:
     )
 
 
-def vorgang_exists(client: AuthenticatedClient, api_id: str) -> bool:
-    """Whether the backend has a Vorgang under *api_id* (DD-079)."""
+def _get_vorgang(client: AuthenticatedClient, api_id: str) -> Vorgang | None:
+    """GET a Vorgang; None if the backend has none under *api_id*."""
     r = _vorgang_get_by_id.sync_detailed(UUID(api_id), client=client)
     if r.status_code == 404:
-        return False
+        return None
     if r.status_code != 200:
         raise BawueApiError(int(r.status_code), r.content, "vorgang_get_by_id")
-    return True
+    return r.parsed
+
+
+def vorgang_exists(client: AuthenticatedClient, api_id: str) -> bool:
+    """Whether the backend has a Vorgang under *api_id* (DD-079)."""
+    return _get_vorgang(client, api_id) is not None
+
+
+def vorgang_parts(client: AuthenticatedClient, api_id: str) -> tuple[set[UUID], set[UUID]]:
+    """The ids of the Stationen and of the Dokumente the backend holds for a Vorgang (DD-082)."""
+    vorgang = _get_vorgang(client, api_id)
+    stationen = vorgang.stationen if vorgang else []
+    # Without `expand` the backend lists Dokumente by id.
+    return {s.api_id for s in stationen}, {d for s in stationen for d in [*s.dokumente, *(s.stellungnahmen or [])]}
 
 
 def put_vorgang(client: AuthenticatedClient, scraper_id: UUID, item: Vorgang) -> None:

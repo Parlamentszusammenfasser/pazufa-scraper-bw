@@ -101,7 +101,9 @@ ein Absturz, OOM oder Timeout schickte gar nichts (GitHub Issue #188).
 Scraper und ohne nicht lesbare Übersichtsseite setzt ihn neu, sonst kommt der letzte Wert aus Redis (`metrics-last-success`), weil jeder
 Push die ganze Gruppe ersetzt. Was nicht gecacht ist, zählt als `state="new"`, `"changed"` oder
 `"retried"` (unverändert seit dem letzten Versuch: ein PDF fehlt noch, der Upload scheiterte, oder
-der Eintrag wird jedes Mal übersprungen), verglichen über `tried:<key>` in Redis. Ablehnungen mit
+der Eintrag wird jedes Mal übersprungen), verglichen über `tried:<key>` in Redis.
+`found{entity="station"|"document", state="new"}` zählt, was die Uploads im Backend ergänzt haben:
+die `api_id`s des Vorgangs vor und nach dem PUT; ist er nicht lesbar, zählt er nicht mit. Ablehnungen mit
 HTTP-Status zählen als `submitted{result="rejected", statuscode}`, Fehler ohne Antwort als
 `failed{reason="exception"}`, Redis-Fehler als `failed{reason="cache_error"}`, PDFs mit 404 nach
 vier Wochen als `failed{entity="document", reason="not_found"}`. LLM-Tokens (corelib ≥ 0.3.3) gehen als

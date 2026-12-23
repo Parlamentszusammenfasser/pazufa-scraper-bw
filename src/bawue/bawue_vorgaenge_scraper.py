@@ -30,7 +30,7 @@ from bawue.enum_mapper import map_dokumententyp, map_sachgebiete, map_schlagwort
 from bawue.gesetzblatt_client import GesetzblattClient
 from bawue.gesetzblatt_lookup import GesetzblattDateLookup, GesetzblattUnavailable
 from bawue.log_context import reset_vorgangs_id, set_vorgangs_id
-from bawue.observability import record_entities, record_llm
+from bawue.observability import record_entities, record_llm, record_new_parts
 from bawue.parlis_client import ParlisClient
 from bawue.pdf_text import PdfNotAvailableError, read_pdf
 from bawue.pipeline import VorgangsScraper
@@ -289,6 +289,8 @@ class BawueVorgaengeScraper(VorgangsScraper):
         self._missing: set[str] = set()
 
         self._published: int = 0
+        self._new_stationen: int = 0
+        self._new_dokumente: int = 0
         self._failed: int = 0
         self._skipped: int = 0
         self._by_type: dict[str, int] = {}
@@ -365,6 +367,7 @@ class BawueVorgaengeScraper(VorgangsScraper):
             cache_errors=self.cache_errors,
         )
         pmc.increaseMetricEntitiesFailed(len(self._missing), pmc.ENTITY_DOCUMENT, "not_found")
+        record_new_parts(pmc, stationen=self._new_stationen, dokumente=self._new_dokumente)
         record_llm(pmc, self._llm_metrics, self._llm)
 
     async def send_result(self, item: Vorgang) -> Vorgang | None:
@@ -377,6 +380,8 @@ class BawueVorgaengeScraper(VorgangsScraper):
         )
         if outcome.vorgang is not None:
             self._published += 1
+            self._new_stationen += outcome.new_stationen
+            self._new_dokumente += outcome.new_dokumente
         else:
             self._failed += 1
             self._failed_items.append(

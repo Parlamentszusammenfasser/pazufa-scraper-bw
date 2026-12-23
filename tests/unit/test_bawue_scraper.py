@@ -1499,12 +1499,17 @@ class TestIssue83SummaryAddsUp:
             return await build(raw)
 
         scraper._build_vorgang = _build
-        with patch("bawue.bawue_vorgaenge_scraper.upload_vorgang", side_effect=lambda *a, **_: UploadOutcome(a[3])):
+        with patch(
+            "bawue.bawue_vorgaenge_scraper.upload_vorgang",
+            side_effect=lambda *a, **_: UploadOutcome(a[3], new_stationen=2, new_dokumente=3),
+        ):
             found = await TestIssue52RunReport._run(scraper, [_make_raw_vorgang("V-1"), _make_raw_vorgang("V-2")])
 
         metrics = run_metrics(scraper)
         assert found == (2, 0, 0, 0)
         assert metrics["entities_submitted|entity=procedure|result=accepted"] == 1
+        assert metrics["entities_found|entity=station|state=new"] == 2  # DD-082
+        assert metrics["entities_found|entity=document|state=new"] == 3
         assert metrics["entities_skipped|entity=procedure"] == 0
         assert metrics["entities_failed|entity=procedure|reason=exception"] == 1
         assert "  - V-2 | Test Gesetz | ValueError: boom" in scraper.errors
