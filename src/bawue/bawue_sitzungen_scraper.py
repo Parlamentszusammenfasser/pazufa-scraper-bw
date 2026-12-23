@@ -107,7 +107,7 @@ class BawueSitzungenScraper(SitzungsScraper):
     async def listing_page_extractor(self, url: str) -> list[str]:
         """Fetch the ICS feed and return ISO date strings as listing keys."""
         ssl_ctx = ssl.create_default_context(cafile=certifi.where())
-        async with self.session.get(url, ssl=ssl_ctx) as response:
+        async with self.session.get(url, ssl=ssl_ctx, raise_for_status=True) as response:
             ics_data = await response.read()
 
         events = parse_ics_feed(ics_data)

@@ -2,11 +2,15 @@
 
 from unittest.mock import MagicMock, patch
 
+import aiohttp
 import pytest
 import requests
+from aiohttp import web
+from aiohttp.test_utils import TestServer
 
 from bawue.__main__ import _report_sections
 from bawue.bawue_beteiligung_scraper import BawueBeteiligungScraper
+from bawue.bawue_sitzungen_scraper import BawueSitzungenScraper
 from bawue.beteiligung_client import BeteiligungClient
 from bawue.pipeline import Scraper
 from tests.factories import make_scraper
@@ -87,3 +91,27 @@ def test_failed_source_is_reported_once(errors):
     [(_, lines)] = _report_sections([scraper], [])
 
     assert len(lines) == 1
+
+
+async def _calendar_report(url: str) -> list[tuple[str, list[str]]]:
+    scraper = make_scraper(BawueSitzungenScraper)
+    scraper.config = MagicMock(linearize=False)
+    scraper.listing_urls = [url]
+    scraper._failed_items = []
+    async with aiohttp.ClientSession() as scraper.session:
+        await scraper.process_lpurls(scraper.listing_urls)
+    return _report_sections([scraper], [])
+
+
+@pytest.mark.asyncio
+async def test_calendar_http_error_is_no_parse_error():
+    async def down(_request):
+        return web.Response(status=503, text="<html>Wartung</html>")
+
+    app = web.Application()
+    app.router.add_get("/calendar.ics", down)
+    async with TestServer(app) as server:
+        [(title, [line])] = await _calendar_report(str(server.make_url("/calendar.ics")))
+
+    assert title == "Sitzungen"
+    assert line.startswith("Landtag calendar not reachable (HTTP 503), ")
