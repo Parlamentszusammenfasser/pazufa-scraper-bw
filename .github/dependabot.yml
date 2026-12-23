@@ -22,6 +22,7 @@ updates:
         update-types: [minor, patch]  # majors come as their own PRs
     commit-message:
       prefix: fix  # "fix(deps):" cuts a patch release, so updates reach prod
+      prefix-development: chore  # dev-only updates are not in the image, so no release
       include: scope
 
   # Base image in the Dockerfile. Minor/major are ignored: requires-python is <3.16 and the
