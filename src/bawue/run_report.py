@@ -3,6 +3,12 @@
 from collections import Counter
 from dataclasses import dataclass
 
+import aiohttp
+import requests
+
+# No answer at all; PARLIS and the portal are read with requests, the calendar with aiohttp.
+_UNREACHABLE = (requests.ConnectionError, requests.Timeout, aiohttp.ClientConnectionError, TimeoutError)
+
 
 @dataclass
 class FailedItem:
@@ -82,4 +88,27 @@ def format_failed_section(
     remaining = len(failed_items) - max_items
     if remaining > 0:
         lines.append(f"  … {remaining} more")
+    return lines
+
+
+def _outage(error: Exception) -> str | None:
+    """Why the site itself is down (no answer or HTTP 5xx); None for any other error."""
+    # requests keeps the status on the response, aiohttp on the error.
+    status = getattr(error, "status", None) or getattr(getattr(error, "response", None), "status_code", None)
+    if status and status >= 500:
+        return f"HTTP {status}"
+    return type(error).__name__ if isinstance(error, _UNREACHABLE) else None
+
+
+def format_listing_errors(source: str, errors: list[Exception]) -> list[str]:
+    """One line if *source* was down, however many pages failed; any other error by its reason, once."""
+    lines = []
+    outages = [reason for e in errors if (reason := _outage(e))]
+    if outages:
+        lines.append(
+            f"{source} not reachable ({outages[0]}), items missing from this run. "
+            "Usually temporary: the next run should catch up. If this repeats, check the site."
+        )
+    others = [" ".join(api_exception_reason(e).split())[:200] for e in errors if not _outage(e)]
+    lines.extend(f"{source} listing failed: {reason}" for reason in dict.fromkeys(others))
     return lines

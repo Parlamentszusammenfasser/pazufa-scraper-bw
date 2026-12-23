@@ -69,6 +69,7 @@ class BawueBeteiligungScraper(VorgangsScraper):
     """
 
     title = "Beteiligung"
+    source = "Beteiligungsportal"
 
     def __init__(self, config: BawueConfig, session: aiohttp.ClientSession) -> None:
         beteiligung_config = config.section("beteiligung")

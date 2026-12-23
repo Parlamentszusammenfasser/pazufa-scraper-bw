@@ -49,7 +49,7 @@ async def test_error_on_the_metrics_only_lookup_still_builds_the_item():
     [(3, ["  - V-1 | HTTP 500", "Cache errors: 3 (skipped, retried next run)"]), (0, ["  - V-1 | HTTP 500"])],
 )
 def test_report_names_cache_errors(cache_errors, expected):
-    scraper = MagicMock(title="Vorgänge", errors=["  - V-1 | HTTP 500"], cache_errors=cache_errors)
+    scraper = MagicMock(title="Vorgänge", errors=["  - V-1 | HTTP 500"], cache_errors=cache_errors, listing_errors=[])
     [(_, lines)] = _report_sections([scraper], [])
     assert lines == expected
 

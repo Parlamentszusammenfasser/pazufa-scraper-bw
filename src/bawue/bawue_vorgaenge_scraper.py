@@ -235,6 +235,7 @@ class BawueVorgaengeScraper(VorgangsScraper):
     """
 
     title = "Vorgänge"
+    source = "PARLIS"
 
     @staticmethod
     def _today() -> date:

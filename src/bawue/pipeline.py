@@ -29,6 +29,8 @@ logger = logging.getLogger(__name__)
 class Scraper(ABC):
     # Heads this scraper's part of the Mattermost error report (DD-082).
     title = ""
+    # The website its listing pages come from, as named in that report.
+    source = ""
     # Prefix of the cache entry get_cached_result reads for an item key.
     cache_prefix = ""
     # Per item key, what its source looks like now; each scraper fills it while listing.
@@ -55,6 +57,8 @@ class Scraper(ABC):
         self.cached_count = 0
         # Items skipped this cycle because Redis failed on their lookup (issue #105).
         self.cache_errors = 0
+        # Listing pages that could not be read this cycle; their items are missing from it.
+        self.listing_errors: list[Exception] = []
         logger.info("Initialized %s with %d listing urls", self.__class__.__name__, len(self.listing_urls))
 
     async def process_lpurls(self, lpurls: list[str]) -> set[Any]:
@@ -80,6 +84,7 @@ class Scraper(ABC):
                         self.listing_urls[i],
                         result,
                     )
+                    self.listing_errors.append(result)
                     item_list[i] = []
 
             return {x for xs in item_list if isinstance(xs, list) for x in xs}

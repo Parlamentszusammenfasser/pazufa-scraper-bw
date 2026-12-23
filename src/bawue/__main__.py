@@ -23,6 +23,7 @@ from bawue.config import BawueConfig
 from bawue.notifications import send_alert, send_run_report
 from bawue.observability import add_loki_handler, push_run_metrics
 from bawue.pipeline import Scraper
+from bawue.run_report import format_listing_errors
 
 load_dotenv()
 
@@ -80,7 +81,9 @@ async def main(config: BawueConfig) -> bool:
             # One Mattermost message per cycle, and only for errors (issue #52, DD-082).
             send_run_report(config, _report_sections(scrapers, results))
             # Every cycle: a failed one's numbers count too, it only keeps the old heartbeat.
-            push_run_metrics(config, scrapers, time.monotonic() - start, success)
+            # An unread source fails the cycle here only: exit 1 would make Cloud Run retry at once.
+            sources_read = not any(getattr(s, "listing_errors", []) for s in scrapers)
+            push_run_metrics(config, scrapers, time.monotonic() - start, success and sources_read)
     return not success
 
 
@@ -91,6 +94,8 @@ def _report_sections(scrapers: list[Scraper], results: list) -> list[tuple[str, 
     sections = []
     for i, scraper in enumerate(scrapers):
         lines = scraper.errors
+        if listing_errors := getattr(scraper, "listing_errors", []):
+            lines = [*lines, *format_listing_errors(scraper.source, listing_errors)]
         error = results[i] if i < len(results) else None
         if isinstance(error, Exception):
             lines = [*lines, f"FAILED: {type(error).__name__}: {' '.join(str(error).split())[:200]}"]
