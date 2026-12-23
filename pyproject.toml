@@ -28,7 +28,7 @@ toml = ">=0.10"
 icalendar = ">=7.3.3"
 certifi = ">=2026.11.20"
 python-json-logger = "^4.2"
-litellm = ">=1.114.1"
+litellm = ">=1.114.2"
 json-repair = "^0.64"
 
 [tool.poetry.group.dev.dependencies]
