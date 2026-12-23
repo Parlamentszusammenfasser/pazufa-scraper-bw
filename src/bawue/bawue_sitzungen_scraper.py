@@ -44,6 +44,7 @@ class BawueSitzungenScraper(SitzungsScraper):
     """
 
     title = "Sitzungen"
+    source = "Landtag calendar"
 
     def __init__(self, config: BawueConfig, session: aiohttp.ClientSession) -> None:
         bawue_config = config.section("bawue")

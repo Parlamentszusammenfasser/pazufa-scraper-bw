@@ -3,6 +3,12 @@
 from collections import Counter
 from dataclasses import dataclass
 
+import aiohttp
+import requests
+
+# No answer at all; PARLIS and the portal are read with requests, the calendar with aiohttp.
+_UNREACHABLE = (requests.ConnectionError, requests.Timeout, aiohttp.ClientConnectionError, TimeoutError)
+
 
 @dataclass
 class FailedItem:
@@ -82,4 +88,18 @@ def format_failed_section(
     remaining = len(failed_items) - max_items
     if remaining > 0:
         lines.append(f"  … {remaining} more")
+    return lines
+
+
+def format_listing_errors(source: str, errors: list[Exception]) -> list[str]:
+    """One line if *source* was unreachable, however many pages failed; any other error by its reason."""
+    lines = []
+    unreachable = [e for e in errors if isinstance(e, _UNREACHABLE)]
+    if unreachable:
+        lines.append(
+            f"{source} not reachable ({type(unreachable[0]).__name__}), skipped this run. "
+            "Usually temporary: the next run should catch up. If this repeats, check the site."
+        )
+    others = [e for e in errors if not isinstance(e, _UNREACHABLE)]
+    lines.extend(f"{source} listing failed: {' '.join(api_exception_reason(e).split())[:200]}" for e in others)
     return lines

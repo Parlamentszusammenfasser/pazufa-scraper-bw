@@ -35,6 +35,7 @@ def make_scraper[S: Scraper](cls: type[S]) -> S:
         "_fingerprints": {},
         "cached_count": 0,
         "cache_errors": 0,
+        "listing_errors": [],
     }
     if issubclass(cls, BawueVorgaengeScraper):
         state |= {

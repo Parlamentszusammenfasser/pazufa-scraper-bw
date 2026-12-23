@@ -175,6 +175,19 @@ class TestCycleFailure:
 
         _push.assert_called_once_with(config, scrapers, pytest.approx(0, abs=5), not failed)
 
+    @pytest.mark.asyncio
+    async def test_unread_source_keeps_the_old_heartbeat_but_exits_0(self, _push):
+        """Failed in Grafana, yet no exit 1: Cloud Run would retry at once and report the outage twice."""
+        scraper = _FakeScraper("Beteiligung")
+        scraper.source, scraper.listing_errors = "Beteiligungsportal", [TimeoutError()]
+        with (
+            patch("bawue.__main__.load_scrapers", return_value=[scraper]),
+            patch("bawue.__main__.send_run_report"),
+        ):
+            assert await main(_config(False)) is False
+
+        assert _push.call_args.args[3] is False
+
     @pytest.mark.parametrize(("failed", "code"), [(False, None), (True, 1)])
     def test_failed_scraper_fails_the_execution(self, failed, code):
         async def cycle(_config):

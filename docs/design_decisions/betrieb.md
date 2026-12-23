@@ -98,7 +98,7 @@ ein Absturz, OOM oder Timeout schickte gar nichts (GitHub Issue #188).
 **Entscheidung:** Nach jedem Lauf pusht der Scraper seine Zahlen über den gemeinsamen
 `pazufa-metrics-client` an das Pushgateway, Namen und Labels wie auf der Wiki-Seite
 *Observability*. Heartbeat ist `last_success_timestamp_seconds`: nur ein Lauf ohne gescheiterten
-Scraper setzt ihn neu, sonst kommt der letzte Wert aus Redis (`metrics-last-success`), weil jeder
+Scraper und ohne nicht lesbare Übersichtsseite setzt ihn neu, sonst kommt der letzte Wert aus Redis (`metrics-last-success`), weil jeder
 Push die ganze Gruppe ersetzt. Was nicht gecacht ist, zählt als `state="new"`, `"changed"` oder
 `"retried"` (unverändert seit dem letzten Versuch: ein PDF fehlt noch, der Upload scheiterte, oder
 der Eintrag wird jedes Mal übersprungen), verglichen über `tried:<key>` in Redis. Ablehnungen mit
@@ -115,7 +115,10 @@ mit `OBSERVABILITY_PASSWORD`, sonst werden die Metriken nur geloggt. Kein OpenTe
 Pushgateway nimmt kein OTLP.
 
 Mattermost bekommt nur noch Fehler: gescheiterte Einträge, PARLIS-Fehler, zu löschende
-Portal-Vorgänge (DD-079), abgestürzte Scraper, Abbrüche. Die Zusammenfassung steht im Log.
+Portal-Vorgänge (DD-079), nicht lesbare Übersichtsseiten, abgestürzte Scraper, Abbrüche. Eine
+nicht erreichbare Quelle ist eine Zeile je Lauf, mit dem Hinweis, dass sie meist von selbst
+wiederkommt. Der Job endet dann trotzdem mit 0: Cloud Run würde ihn sonst sofort wiederholen und den
+Ausfall doppelt melden. Die Zusammenfassung steht im Log.
 
 **Konsequenz:** Auch ein gescheiterter Lauf liefert seine Zahlen; das Alter des Heartbeats
 alarmiert in Grafana, der Fehler in Mattermost. Wochenbericht und „Fehlende Dokumente“ entfallen.

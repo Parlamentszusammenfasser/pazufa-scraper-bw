@@ -1,10 +1,15 @@
 """Scraper.process_lpurls: one failing listing page must not lose the others."""
 
-from unittest.mock import MagicMock
+from unittest.mock import MagicMock, patch
 
 import pytest
+import requests
 
+from bawue.__main__ import _report_sections
+from bawue.bawue_beteiligung_scraper import BawueBeteiligungScraper
+from bawue.beteiligung_client import BeteiligungClient
 from bawue.pipeline import Scraper
+from tests.factories import make_scraper
 
 
 @pytest.mark.asyncio
@@ -28,3 +33,40 @@ async def test_failing_listing_page_keeps_the_others(linearize, caplog):
         "V-shared",  # deduplicated across pages
     }
     assert "Volksantrag" in caplog.text
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("error", "expected"),
+    [
+        (
+            requests.exceptions.ConnectTimeout("timed out"),
+            "Beteiligungsportal not reachable (ConnectTimeout), skipped this run. "
+            "Usually temporary: the next run should catch up. If this repeats, check the site.",
+        ),
+        # Not a network problem: must not promise that it goes away by itself.
+        (ValueError("no list"), "Beteiligungsportal listing failed: ValueError: no list"),
+    ],
+)
+async def test_unread_listing_page_is_reported(error, expected):
+    """2026-12-22: the portal was down, the run reported "0 found" and nothing reached Mattermost."""
+    scraper = make_scraper(BawueBeteiligungScraper)
+    scraper.config = MagicMock(linearize=False)
+    scraper.listing_urls = ["lp-18"]
+    scraper._failed_items = []
+    scraper._client = BeteiligungClient(18, request_delay_s=0)
+
+    with patch.object(scraper._client._session, "request", side_effect=error):
+        await scraper.process_lpurls(scraper.listing_urls)
+
+    assert _report_sections([scraper], []) == [("Beteiligung", [expected])]
+
+
+def test_unreachable_source_is_reported_once():
+    """PARLIS has one listing page per Vorgangstyp; an outage fails them all."""
+    errors = [requests.exceptions.ConnectTimeout("a"), requests.exceptions.ReadTimeout("b")]
+    scraper = MagicMock(title="Vorgänge", source="PARLIS", errors=[], cache_errors=0, listing_errors=errors)
+
+    [(_, lines)] = _report_sections([scraper], [])
+
+    assert len(lines) == 1
