@@ -91,15 +91,24 @@ def format_failed_section(
     return lines
 
 
+def _outage(error: Exception) -> str | None:
+    """Why the site itself is down (no answer or HTTP 5xx); None for any other error."""
+    # requests keeps the status on the response, aiohttp on the error.
+    status = getattr(error, "status", None) or getattr(getattr(error, "response", None), "status_code", None)
+    if status and status >= 500:
+        return f"HTTP {status}"
+    return type(error).__name__ if isinstance(error, _UNREACHABLE) else None
+
+
 def format_listing_errors(source: str, errors: list[Exception]) -> list[str]:
-    """One line if *source* was unreachable, however many pages failed; any other error by its reason."""
+    """One line if *source* was down, however many pages failed; any other error by its reason, once."""
     lines = []
-    unreachable = [e for e in errors if isinstance(e, _UNREACHABLE)]
-    if unreachable:
+    outages = [reason for e in errors if (reason := _outage(e))]
+    if outages:
         lines.append(
-            f"{source} not reachable ({type(unreachable[0]).__name__}), skipped this run. "
+            f"{source} not reachable ({outages[0]}), skipped this run. "
             "Usually temporary: the next run should catch up. If this repeats, check the site."
         )
-    others = [e for e in errors if not isinstance(e, _UNREACHABLE)]
-    lines.extend(f"{source} listing failed: {' '.join(api_exception_reason(e).split())[:200]}" for e in others)
+    others = [" ".join(api_exception_reason(e).split())[:200] for e in errors if not _outage(e)]
+    lines.extend(f"{source} listing failed: {reason}" for reason in dict.fromkeys(others))
     return lines

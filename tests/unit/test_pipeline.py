@@ -35,6 +35,12 @@ async def test_failing_listing_page_keeps_the_others(linearize, caplog):
     assert "Volksantrag" in caplog.text
 
 
+def _http_error(status: int) -> requests.HTTPError:
+    response = requests.Response()
+    response.status_code = status
+    return requests.HTTPError(f"{status} error", response=response)
+
+
 @pytest.mark.asyncio
 @pytest.mark.parametrize(
     ("error", "expected"),
@@ -44,7 +50,12 @@ async def test_failing_listing_page_keeps_the_others(linearize, caplog):
             "Beteiligungsportal not reachable (ConnectTimeout), skipped this run. "
             "Usually temporary: the next run should catch up. If this repeats, check the site.",
         ),
-        # Not a network problem: must not promise that it goes away by itself.
+        (
+            _http_error(503),
+            "Beteiligungsportal not reachable (HTTP 503), skipped this run. "
+            "Usually temporary: the next run should catch up. If this repeats, check the site.",
+        ),
+        # The site answers: must not promise that it goes away by itself.
         (ValueError("no list"), "Beteiligungsportal listing failed: ValueError: no list"),
     ],
 )
@@ -62,9 +73,15 @@ async def test_unread_listing_page_is_reported(error, expected):
     assert _report_sections([scraper], []) == [("Beteiligung", [expected])]
 
 
-def test_unreachable_source_is_reported_once():
+@pytest.mark.parametrize(
+    "errors",
+    [
+        [requests.exceptions.ConnectTimeout("a"), requests.exceptions.ReadTimeout("b"), _http_error(503)],
+        [ValueError("no JSON"), ValueError("no JSON"), ValueError("no JSON")],
+    ],
+)
+def test_failed_source_is_reported_once(errors):
     """PARLIS has one listing page per Vorgangstyp; an outage fails them all."""
-    errors = [requests.exceptions.ConnectTimeout("a"), requests.exceptions.ReadTimeout("b")]
     scraper = MagicMock(title="Vorgänge", source="PARLIS", errors=[], cache_errors=0, listing_errors=errors)
 
     [(_, lines)] = _report_sections([scraper], [])
