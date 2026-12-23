@@ -708,13 +708,18 @@ class TestIssue83SummaryAddsUp:
 
         with (
             patch("bawue.bawue_beteiligung_scraper.asyncio.to_thread", side_effect=_to_thread),
-            patch("bawue.bawue_beteiligung_scraper.upload_vorgang", side_effect=lambda *a, **_: UploadOutcome(a[3])),
+            patch(
+                "bawue.bawue_beteiligung_scraper.upload_vorgang",
+                side_effect=lambda *a, **_: UploadOutcome(a[3], new_stationen=2, new_dokumente=3),
+            ),
         ):
             await scraper.run()
 
         metrics = run_metrics(scraper)
         assert metrics["entities_found|entity=procedure|state=new"] == 2
         assert metrics["entities_submitted|entity=procedure|result=accepted"] == 1
+        assert metrics["entities_found|entity=station|state=new"] == 2  # DD-082
+        assert metrics["entities_found|entity=document|state=new"] == 3
         assert metrics["entities_skipped|entity=procedure"] == 0
         assert metrics["entities_failed|entity=procedure|reason=exception"] == 1
         assert "  - timeout | Timeout-Gesetz | TimeoutError: portal timeout" in scraper.errors

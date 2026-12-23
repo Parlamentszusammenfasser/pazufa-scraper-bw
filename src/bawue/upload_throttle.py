@@ -7,7 +7,7 @@ from uuid import UUID
 
 from pazufa_corelib.api_client import AuthenticatedClient
 
-from bawue.api import BawueApiError, put_vorgang
+from bawue.api import BawueApiError, put_vorgang, vorgang_parts
 from bawue.rate_limiter import AdaptiveRateLimiter
 from bawue.run_report import api_exception_reason
 from bawue.types import Vorgang
@@ -21,11 +21,14 @@ class UploadOutcome(NamedTuple):
     ``vorgang`` is the item on success, None on failure.
     ``error`` is a short human-readable reason on failure (e.g.
     ``"HTTP 422"``, ``"ConnectionError: ..."``), used for run reports.
+    ``new_stationen`` and ``new_dokumente`` count what the backend did not have before.
     """
 
     vorgang: Vorgang | None
     error: str | None = None
     status: int | None = None
+    new_stationen: int = 0
+    new_dokumente: int = 0
 
 
 def with_upload_retry[T](
@@ -62,6 +65,17 @@ def with_upload_retry[T](
             raise
 
 
+def _parts(
+    client: AuthenticatedClient, upload_limiter: AdaptiveRateLimiter, item: Vorgang
+) -> tuple[set[UUID], set[UUID]] | None:
+    """vorgang_parts, or None if unreadable: it only feeds the metrics and must not fail an upload."""
+    try:
+        return with_upload_retry(lambda: vorgang_parts(client, item.api_id), upload_limiter, max_retries=0)
+    except Exception as e:
+        logger.warning("New Stationen and Dokumente of Vorgang %s not counted: %r", item.api_id, e)
+        return None
+
+
 def upload_vorgang(
     client: AuthenticatedClient,
     scraper_id: UUID,
@@ -80,13 +94,18 @@ def upload_vorgang(
     if log_item:
         log_item(item)
 
+    before = _parts(client, upload_limiter, item)
     try:
         with_upload_retry(
             lambda: put_vorgang(client, scraper_id, item),
             upload_limiter,
             exception_type=BawueApiError,
         )
-        return UploadOutcome(vorgang=item)
+        after = _parts(client, upload_limiter, item) if before is not None else None
+        if before is None or after is None:
+            return UploadOutcome(vorgang=item)
+        new_stationen, new_dokumente = (len(a - b) for a, b in zip(after, before, strict=True))
+        return UploadOutcome(vorgang=item, new_stationen=new_stationen, new_dokumente=new_dokumente)
     except BawueApiError as e:
         logger.error("API Error: %s", e)
         if e.status == 422:

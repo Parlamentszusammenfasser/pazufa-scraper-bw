@@ -25,7 +25,7 @@ from bawue.beteiligung_parser import (
 )
 from bawue.cache import BETEILIGUNGSFRISTEN_KEY, ENTWUERFE_KEY, UEBERNAHMEN_KEY
 from bawue.config import BawueConfig
-from bawue.observability import record_entities, record_llm
+from bawue.observability import record_entities, record_llm, record_new_parts
 from bawue.pipeline import VorgangsScraper
 from bawue.rate_limiter import create_upload_limiter
 from bawue.run_report import FailedItem, api_exception_reason, format_duration, format_failed_section, format_states
@@ -95,6 +95,8 @@ class BawueBeteiligungScraper(VorgangsScraper):
         self._upload_limiter = create_upload_limiter()
 
         self._published: int = 0
+        self._new_stationen: int = 0
+        self._new_dokumente: int = 0
         self._failed: int = 0
         self._skipped: int = 0
         self._failed_items: list[FailedItem] = []
@@ -148,6 +150,7 @@ class BawueBeteiligungScraper(VorgangsScraper):
             failed_items=self._failed_items,
             cache_errors=self.cache_errors,
         )
+        record_new_parts(pmc, stationen=self._new_stationen, dokumente=self._new_dokumente)
         record_llm(pmc, self._llm_metrics, self._llm)
 
     async def send_result(self, item: Vorgang) -> Vorgang | None:
@@ -164,6 +167,8 @@ class BawueBeteiligungScraper(VorgangsScraper):
         )
         if outcome.vorgang is not None:
             self._published += 1
+            self._new_stationen += outcome.new_stationen
+            self._new_dokumente += outcome.new_dokumente
         else:
             self._failed += 1
             self._failed_items.append(
