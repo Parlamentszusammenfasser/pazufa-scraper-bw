@@ -21,7 +21,7 @@ updates:
         patterns: ["*"]
         update-types: [minor, patch]  # majors come as their own PRs
     commit-message:
-      prefix: chore  # "chore(deps):" cuts no release; ships with the next fix/feat
+      prefix: fix  # "fix(deps):" cuts a patch release, so updates reach prod
       include: scope
 
   # Base image in the Dockerfile. Minor/major are ignored: requires-python is <3.16 and the
@@ -34,7 +34,7 @@ updates:
       - dependency-name: python
         update-types: [version-update:semver-minor, version-update:semver-major]
     commit-message:
-      prefix: chore
+      prefix: fix  # the base image ships in our image, so cut a release
 
   # Dev/prod compose images. Our own image is bumped by ci.yml's update-compose, not here.
   # Postgres/Redis majors are ignored: a new Postgres major can't read the old dev-pgdata volume.
