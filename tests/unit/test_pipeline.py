@@ -1,5 +1,6 @@
 """Scraper.process_lpurls: one failing listing page must not lose the others."""
 
+from datetime import date
 from unittest.mock import MagicMock, patch
 
 import aiohttp
@@ -11,7 +12,9 @@ from aiohttp.test_utils import TestServer
 from bawue.__main__ import _report_sections
 from bawue.bawue_beteiligung_scraper import BawueBeteiligungScraper
 from bawue.bawue_sitzungen_scraper import BawueSitzungenScraper
+from bawue.bawue_vorgaenge_scraper import BawueVorgaengeScraper
 from bawue.beteiligung_client import BeteiligungClient
+from bawue.parlis_client import ParlisClient
 from bawue.pipeline import Scraper
 from tests.factories import make_scraper
 
@@ -77,20 +80,32 @@ async def test_unread_listing_page_is_reported(error, expected):
     assert _report_sections([scraper], []) == [("Beteiligung", [expected])]
 
 
+@pytest.mark.asyncio
 @pytest.mark.parametrize(
-    "errors",
+    ("errors", "expected"),
     [
-        [requests.exceptions.ConnectTimeout("a"), requests.exceptions.ReadTimeout("b"), _http_error(503)],
-        [ValueError("no JSON"), ValueError("no JSON"), ValueError("no JSON")],
+        (
+            [requests.exceptions.ConnectTimeout("a"), requests.exceptions.ReadTimeout("b"), _http_error(503)],
+            "PARLIS not reachable (",
+        ),
+        ([ValueError("no JSON")] * 3, "PARLIS listing failed: ValueError: no JSON"),
     ],
 )
-def test_failed_source_is_reported_once(errors):
+async def test_failed_source_is_reported_once(errors, expected):
     """PARLIS has one listing page per Vorgangstyp; an outage fails them all."""
-    scraper = MagicMock(title="Vorgänge", source="PARLIS", errors=[], cache_errors=0, listing_errors=errors)
+    scraper = make_scraper(BawueVorgaengeScraper)
+    scraper.config = MagicMock(linearize=True)
+    scraper.listing_urls = ["Gesetzgebung", "Haushaltsgesetzgebung", "Volksantrag"]
+    scraper._wahlperiode_start_date = date(2026, 5, 1)
+    scraper._failed_items, scraper._stale_entwuerfe, scraper._parlis_errors = [], [], []
+    scraper._parlis = ParlisClient(18, request_delay_s=0)
 
-    [(_, lines)] = _report_sections([scraper], [])
+    with patch.object(scraper._parlis._session, "get", side_effect=errors):
+        await scraper.process_lpurls(scraper.listing_urls)
 
-    assert len(lines) == 1
+    [(title, [line])] = _report_sections([scraper], [])
+    assert title == "Vorgänge"
+    assert line.startswith(expected)
 
 
 async def _calendar_report(url: str) -> list[tuple[str, list[str]]]:
@@ -115,3 +130,13 @@ async def test_calendar_http_error_is_no_parse_error():
 
     assert title == "Sitzungen"
     assert line.startswith("Landtag calendar not reachable (HTTP 503), ")
+
+
+@pytest.mark.asyncio
+async def test_unreachable_calendar_is_reported():
+    async with TestServer(web.Application()) as server:
+        url = str(server.make_url("/calendar.ics"))
+    # The server is closed now: nothing listens on its port.
+    [(_, [line])] = await _calendar_report(url)
+
+    assert line.startswith("Landtag calendar not reachable (ClientConnectorError), ")
