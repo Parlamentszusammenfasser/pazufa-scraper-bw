@@ -20,7 +20,7 @@ pazufa-corelib = {git = "https://codeberg.org/PaZuFa/pazufa-scraper-core.git", r
 pazufa-metrics-client = {git = "https://codeberg.org/PaZuFa/pazufa-metrics-client.git", rev = "781701a3ace4cce95179c7929b1307d642846b97"}
 httpx = ">=0.29.0"          # via corelib transitively; pinned explicitly (used by bawue.api)
 redis = ">=8.2.1"           # was transitively provided by collector; used by bawue.cache
-python-dotenv = ">=1.0"   # was transitively provided by collector; used by bawue.__main__
+python-dotenv = ">=1.2.5"   # was transitively provided by collector; used by bawue.__main__
 pazufa-pdf-parser = "0.10.7"  # PDF text (issues #217, #218)
 lxml = ">=6.2.1"
 requests = "^2.32"
@@ -28,7 +28,7 @@ toml = ">=0.10"
 icalendar = ">=7.3.3"
 certifi = ">=2026.11.20"
 python-json-logger = "^4.2"
-litellm = ">=1.114.2"
+litellm = ">=1.115.1"
 json-repair = "^0.64"
 
 [tool.poetry.group.dev.dependencies]
