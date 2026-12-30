@@ -303,7 +303,7 @@ jobs:
           sed -i -E "s|(image: (docker\.io/)?schneefisch/pazufa-bawue-scraper:)[0-9]+\.[0-9]+\.[0-9]+|\1${{ needs.release.outputs.version }}|" docker-compose.yml
 
       - name: Open PR
-        uses: peter-evans/create-pull-request@197560e40247a4a511e4a792e6dbcfbcabd37b03 # v8.1.4
+        uses: peter-evans/create-pull-request@e5b5aa8e18f676760a46ca8f5678522165749f77 # v8.1.5
         with:
           sign-commits: true  # main requires signed commits
           commit-message: "chore: bump docker-compose image to ${{ needs.release.outputs.version }}"
